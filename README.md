@@ -37,12 +37,13 @@ The service provider is auto-discovered.
 
 ## Installation
 
-The package isn't on Packagist yet. Add a `vcs` repository to your `composer.json`:
+The package isn't on Packagist yet. Add a `vcs` repository to your `composer.json`. The `no-api` option makes Composer clone with git, because the
+GitHub API rate-limits anonymous requests.
 
 ```json
 {
     "repositories": [
-        {"type": "vcs", "url": "https://github.com/breekacho0/eloquent-relation-paths"}
+        {"type": "vcs", "url": "https://github.com/breekacho0/eloquent-relation-paths", "no-api": true}
     ]
 }
 ```
