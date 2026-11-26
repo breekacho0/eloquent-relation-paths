@@ -1,0 +1,52 @@
+{
+    "name": "breekacho0/eloquent-relation-paths",
+    "description": "Typed, statically analysable relation paths for Eloquent",
+    "type": "library",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "breekacho0",
+            "homepage": "https://github.com/breekacho0"
+        }
+    ],
+    "require": {
+        "php": "^8.3",
+        "illuminate/console": "^11.28|^12.0|^13.0",
+        "illuminate/database": "^11.28|^12.0|^13.0",
+        "illuminate/filesystem": "^11.28|^12.0|^13.0",
+        "illuminate/support": "^11.28|^12.0|^13.0"
+    },
+    "require-dev": {
+        "larastan/larastan": "^3.0",
+        "laravel/pint": "^1.0",
+        "orchestra/testbench": "^9.0|^10.0|^11.0",
+        "phpunit/phpunit": "^11.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "Breekacho0\\RelationPaths\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Breekacho0\\RelationPaths\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Breekacho0\\RelationPaths\\RelationPathsServiceProvider"
+            ]
+        }
+    },
+    "scripts": {
+        "test": "vendor/bin/phpunit",
+        "analyse": "vendor/bin/phpstan analyse --memory-limit=1G",
+        "format": "vendor/bin/pint"
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}
