@@ -24,13 +24,14 @@ final readonly class RelationResolver
 
     public static function shared(): self
     {
+        /** @var self|null $resolver */
         static $resolver = null;
 
         return $resolver ??= new self(RelationMetaCache::shared());
     }
 
     /**
-     * @param  RelationSegment<Model, Model>  $segment
+     * @param  RelationSegment<never, Model>  $segment
      * @return class-string<Model>
      */
     public function resolve(RelationSegment $segment, Model $source): string
@@ -68,7 +69,7 @@ final readonly class RelationResolver
     /**
      * Relation metadata on the actual class, after the same check as `resolve()`.
      *
-     * @param  RelationSegment<Model, Model>  $segment
+     * @param  RelationSegment<never, Model>  $segment
      * @param  class-string<Model>  $sourceClass
      */
     public function meta(RelationSegment $segment, string $sourceClass): RelationMeta
@@ -82,7 +83,7 @@ final readonly class RelationResolver
      * Checks the source and the declared related model on every access, including a cache hit;
      * only the metadata is cached (it depends solely on the class and the name), the Relation is not stored.
      *
-     * @param  RelationSegment<Model, Model>  $segment
+     * @param  RelationSegment<never, Model>  $segment
      * @param  class-string<Model>  $actualClass
      * @return class-string<Model>
      */
@@ -112,7 +113,7 @@ final readonly class RelationResolver
     }
 
     /**
-     * @param  RelationSegment<Model, Model>  $segment
+     * @param  RelationSegment<never, Model>  $segment
      * @param  class-string<Model>  $actualClass
      */
     private function metaOf(RelationSegment $segment, string $actualClass): RelationMeta
@@ -125,7 +126,7 @@ final readonly class RelationResolver
     }
 
     /**
-     * @param  RelationSegment<Model, Model>  $segment
+     * @param  RelationSegment<never, Model>  $segment
      * @param  class-string<Model>  $actualClass
      */
     private function assertSource(RelationSegment $segment, string $actualClass): void
@@ -138,7 +139,7 @@ final readonly class RelationResolver
     }
 
     /**
-     * @param  RelationSegment<Model, Model>  $segment
+     * @param  RelationSegment<never, Model>  $segment
      * @param  class-string<Model>  $actualClass
      * @return Relation<Model, Model, mixed>
      */

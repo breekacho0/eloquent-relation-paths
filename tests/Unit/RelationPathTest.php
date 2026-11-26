@@ -43,7 +43,7 @@ final class RelationPathTest extends TestCase
         $restoreResolver = NoSqlModelConnection::install();
         try {
             $this->expectException(InvalidRelationPath::class);
-            RelationPath::from(KeyPost::class, KeyPostRelations::account())->then(KeyPostRelations::account());
+            RelationPath::from(KeyPost::class, KeyPostRelations::account())->then(KeyPostRelations::account()); // @phpstan-ignore argument.type (intentional: segment source does not match the path leaf)
         } finally {
             $restoreResolver();
         }

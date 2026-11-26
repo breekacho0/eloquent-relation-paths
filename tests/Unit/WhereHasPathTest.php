@@ -37,7 +37,7 @@ final class WhereHasPathTest extends TestCase
         $this->withoutSql(function (): void {
             $this->expectException(InvalidRelationPath::class);
 
-            KeyPost::query()->whereHasPath(RelationPath::from(KeyAccount::class, KeyAccountRelations::posts()));
+            KeyPost::query()->whereHasPath(RelationPath::from(KeyAccount::class, KeyAccountRelations::posts())); // @phpstan-ignore argument.type (intentional: wrong root)
         });
     }
 

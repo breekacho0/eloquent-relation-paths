@@ -19,7 +19,7 @@ trait QueriesRelationPaths
 {
     /**
      * @param  RelationPath<TModel, Model>  $path
-     * @param  (Closure(Builder<Model>): mixed)|null  $callback
+     * @param  (Closure(Builder<covariant Model>): mixed)|null  $callback
      */
     public function whereHasPath(RelationPath $path, ?Closure $callback = null): static
     {

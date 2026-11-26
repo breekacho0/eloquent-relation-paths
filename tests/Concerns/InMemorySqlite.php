@@ -25,7 +25,7 @@ trait InMemorySqlite
     {
         if (! $this->sqliteSnapshotCaptured) {
             $this->sqliteSnapshotCaptured = true;
-            $this->sqliteDefaultBefore = (string) config('database.default');
+            $this->sqliteDefaultBefore = config()->string('database.default');
         }
 
         $key = 'database.connections.'.$name;

@@ -15,7 +15,7 @@ final readonly class RelationPath
     /**
      * @param  class-string<TRoot>  $rootModel
      * @param  class-string<Model>  $leafModel
-     * @param  non-empty-list<RelationSegment<Model, Model>>  $segments
+     * @param  non-empty-list<RelationSegment<never, Model>>  $segments
      */
     private function __construct(private string $rootModel, private string $leafModel, private array $segments) {}
 
@@ -36,7 +36,10 @@ final readonly class RelationPath
     {
         $leafModel = RelationResolver::shared()->resolve($first, new $rootModel);
 
-        return new self($rootModel, $leafModel, [$first]);
+        /** @var RelationPath<TPathRoot, TPathLeaf> $path */
+        $path = new self($rootModel, $leafModel, [$first]);
+
+        return $path;
     }
 
     /**
@@ -49,7 +52,10 @@ final readonly class RelationPath
     {
         $leafModel = RelationResolver::shared()->resolve($next, new $this->leafModel);
 
-        return new self($this->rootModel, $leafModel, [...$this->segments, $next]);
+        /** @var RelationPath<TRoot, TNext> $path */
+        $path = new self($this->rootModel, $leafModel, [...$this->segments, $next]);
+
+        return $path;
     }
 
     /**
@@ -61,7 +67,7 @@ final readonly class RelationPath
     }
 
     /**
-     * @return non-empty-list<RelationSegment<Model, Model>>
+     * @return non-empty-list<RelationSegment<never, Model>>
      */
     public function segments(): array
     {

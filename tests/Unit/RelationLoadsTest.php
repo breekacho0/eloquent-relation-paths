@@ -19,7 +19,6 @@ use Breekacho0\RelationPaths\Tests\Fixtures\KeyPostRelations;
 use Breekacho0\RelationPaths\Tests\Fixtures\NoSqlModelConnection;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Eloquent\Relations\Relation as EloquentRelation;
 use PHPUnit\Framework\TestCase;
@@ -291,8 +290,8 @@ final class RelationLoadsTest extends TestCase
     {
         $this->withoutSql(function (): void {
             $map = RelationLoads::forModel(BackendKeyPost::class)->compile(
-                BackendKeyPost::query()->select('id', 'account_id'),
-                RelationLoad::of(RelationPath::from(KeyPost::class, KeyPostRelations::account()))->columns('id'),
+                BackendKeyPost::query()->select('id', 'account_id'), // @phpstan-ignore argument.type (the fixture's newEloquentBuilder returns the parent KeyPostQuery)
+                RelationLoad::of(RelationPath::from(KeyPost::class, KeyPostRelations::account()))->columns('id'), // @phpstan-ignore argument.type (intentional: a parent-root path at a subclass root)
             );
 
             self::assertSame(['account'], array_keys($map));
@@ -302,7 +301,7 @@ final class RelationLoadsTest extends TestCase
     /**
      * @param  Builder<KeyPost>  $query
      * @param  RelationLoad<KeyPost>  ...$loads
-     * @return array<string, Closure(Relation<Model, Model, mixed>): mixed>
+     * @return array<string, Closure(Relation<*, *, *>): mixed>
      */
     private function compile(Builder $query, RelationLoad ...$loads): array
     {

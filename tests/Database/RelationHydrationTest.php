@@ -69,9 +69,13 @@ final class RelationHydrationTest extends TestCase
 
         $post = $query->with($with)->orderBy('id')->firstOrFail();
 
-        self::assertSame('A', $post->account->name);
-        self::assertSame(['id', 'name'], array_keys($post->account->getAttributes()));
-        self::assertSame(['p10', 'p11'], $post->account->posts->pluck('title')->sort()->values()->all());
-        self::assertSame(['id', 'account_id', 'title'], array_keys($post->account->posts->first()->getAttributes()));
+        $account = $post->account;
+        self::assertNotNull($account);
+        self::assertSame('A', $account->name);
+        self::assertSame(['id', 'name'], array_keys($account->getAttributes()));
+        self::assertSame(['p10', 'p11'], $account->posts->pluck('title')->sort()->values()->all());
+        $firstPost = $account->posts->first();
+        self::assertNotNull($firstPost);
+        self::assertSame(['id', 'account_id', 'title'], array_keys($firstPost->getAttributes()));
     }
 }

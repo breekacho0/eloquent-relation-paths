@@ -96,7 +96,7 @@ final class RelationPathsCommandsTest extends TestCase
 
         $restore = NoSqlModelConnection::install();
         try {
-            $this->artisan('relation-paths:cache')->assertSuccessful();
+            $this->command('relation-paths:cache')->assertSuccessful();
         } finally {
             $restore();
         }
@@ -116,7 +116,7 @@ final class RelationPathsCommandsTest extends TestCase
         $shared->useCompiledPath($file);
         $shared->get(KeyPost::class, 'account', static fn (): never => throw new LogicException('built live'));
 
-        $this->artisan('relation-paths:clear')->assertSuccessful();
+        $this->command('relation-paths:clear')->assertSuccessful();
 
         self::assertFileDoesNotExist($file);
         $rebuilt = false;
@@ -134,21 +134,21 @@ final class RelationPathsCommandsTest extends TestCase
 
         $restore = NoSqlModelConnection::install();
         try {
-            $this->artisan('relation-paths:cache')->assertSuccessful();
+            $this->command('relation-paths:cache')->assertSuccessful();
             RelationMetaCache::shared()->useCompiledPath($file);
 
             $path = RelationPath::from(BackendKeyPost::class, KeyPostRelations::account());
             self::assertSame(KeyAccount::class, RelationResolver::shared()->resolve(KeyPostRelations::account(), new BackendKeyPost));
 
             $map = RelationLoads::forModel(BackendKeyPost::class)->compile(
-                BackendKeyPost::query()->select('id', 'account_id'),
+                BackendKeyPost::query()->select('id', 'account_id'), // @phpstan-ignore argument.type (the fixture's newEloquentBuilder returns the parent KeyPostQuery)
                 RelationLoad::of($path)->columns('id'),
             );
             self::assertSame(['account'], array_keys($map));
 
             try {
                 RelationLoads::forModel(BackendKeyPost::class)->compile(
-                    BackendKeyPost::query()->select('id'),
+                    BackendKeyPost::query()->select('id'), // @phpstan-ignore argument.type (the fixture's newEloquentBuilder returns the parent KeyPostQuery)
                     RelationLoad::of($path)->columns('id'),
                 );
                 self::fail('Expected MissingRelationKey');
@@ -169,11 +169,12 @@ final class RelationPathsCommandsTest extends TestCase
     {
         $file = RelationPathsServiceProvider::compiledPath($this->app);
 
-        $this->artisan('relation-paths:clear')->assertSuccessful();
+        $this->command('relation-paths:clear')->assertSuccessful();
 
         file_put_contents($file, '<?php return [];');
         $undeletable = new class extends Filesystem
         {
+            /** @param  string|array<string>  $paths */
             public function delete($paths): bool
             {
                 return false;
@@ -186,7 +187,7 @@ final class RelationPathsCommandsTest extends TestCase
         $shared->useCompiledPath(null);
         $shared->get(KeyPost::class, 'account', static fn (): RelationMeta => RelationMeta::fromArray(self::accountRow()));
 
-        $this->artisan('relation-paths:clear')
+        $this->command('relation-paths:clear')
             ->expectsOutputToContain('Cannot remove')
             ->assertFailed();
 
@@ -198,7 +199,7 @@ final class RelationPathsCommandsTest extends TestCase
         });
         self::assertTrue($rebuilt, 'Memo is flushed even when the file cannot be deleted.');
 
-        $this->artisan('relation-paths:cache')
+        $this->command('relation-paths:cache')
             ->expectsOutputToContain('Cannot remove the previous file')
             ->assertFailed();
         self::assertSame('<?php return [];', file_get_contents($file), 'A failed build writes nothing.');
@@ -212,9 +213,9 @@ final class RelationPathsCommandsTest extends TestCase
 
     public function test_cache_command_fails_when_no_directories_configured(): void
     {
-        $this->app['config']->set('relation-paths.directories', []);
+        config(['relation-paths.directories' => []]);
 
-        $this->artisan('relation-paths:cache')
+        $this->command('relation-paths:cache')
             ->expectsOutputToContain('No relation directories configured')
             ->assertExitCode(1);
 
@@ -226,10 +227,10 @@ final class RelationPathsCommandsTest extends TestCase
         $file = RelationPathsServiceProvider::compiledPath($this->app);
         file_put_contents($file, '<?php return [];');
 
-        $this->artisan('relation-paths:clear')->assertSuccessful();
+        $this->command('relation-paths:clear')->assertSuccessful();
         self::assertFileDoesNotExist($file);
 
-        $this->artisan('relation-paths:clear')->assertSuccessful();
+        $this->command('relation-paths:clear')->assertSuccessful();
         self::assertFileDoesNotExist($file);
     }
 
@@ -250,13 +251,13 @@ final class RelationPathsCommandsTest extends TestCase
 
     public function test_directory_paths_are_normalized(): void
     {
-        $this->app['config']->set('relation-paths.directories', [
+        config(['relation-paths.directories' => [
             rtrim(self::NAMESPACE, '\\') => 'tests/Fixtures/Compiled/',
-        ]);
+        ]]);
 
         $restore = NoSqlModelConnection::install();
         try {
-            $this->artisan('relation-paths:cache')->assertSuccessful();
+            $this->command('relation-paths:cache')->assertSuccessful();
         } finally {
             $restore();
         }
@@ -272,7 +273,7 @@ final class RelationPathsCommandsTest extends TestCase
         self::assertSame('relation-paths:clear', ServiceProvider::$optimizeClearCommands['relation-paths'] ?? null);
 
         unset(ServiceProvider::$optimizeCommands['relation-paths'], ServiceProvider::$optimizeClearCommands['relation-paths']);
-        $this->app['config']->set('relation-paths.directories', []);
+        config(['relation-paths.directories' => []]);
         (new RelationPathsServiceProvider($this->app))->boot();
 
         self::assertArrayNotHasKey('relation-paths', ServiceProvider::$optimizeCommands);

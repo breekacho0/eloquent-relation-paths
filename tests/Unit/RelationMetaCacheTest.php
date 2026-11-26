@@ -108,6 +108,7 @@ final class RelationMetaCacheTest extends TestCase
 
         $fromFile = new RelationMetaCache($this->file);
         foreach ($compiled['relations'] as $key => $meta) {
+            /** @var class-string<Model> $class */
             [$class, $name] = explode('::', $key);
             $loaded = $fromFile->get($class, $name, static fn (): never => throw new LogicException("{$key} was built live"));
 
@@ -309,7 +310,7 @@ final class RelationMetaCacheTest extends TestCase
     }
 
     /**
-     * @return list<RelationSegment<Model, Model>>
+     * @return list<RelationSegment<never, Model>>
      */
     private function validSegments(): array
     {
@@ -342,7 +343,7 @@ final class RelationMetaCacheTest extends TestCase
             static fn (): array => $loads->compile(KeyPost::query(), RelationLoad::of(RelationPath::from(KeyPost::class, KeyPostRelations::comments()))->columns('id')),
             static fn (): array => $loads->compile(KeyPost::query(), RelationLoad::of(RelationPath::from(KeyPost::class, KeyPostRelations::watchers()))->columns('id')),
             static fn (): array => RelationLoads::forModel(BackendKeyPost::class)->compile(
-                BackendKeyPost::query()->select('id', 'account_id'),
+                BackendKeyPost::query()->select('id', 'account_id'), // @phpstan-ignore argument.type (the fixture's newEloquentBuilder returns the parent KeyPostQuery)
                 RelationLoad::of(RelationPath::from(BackendKeyPost::class, BackendKeyPostRelations::account()))->columns('id'),
             ),
             static fn (): array => RelationLoads::forModel(CountingKeyPost::class)->compile(

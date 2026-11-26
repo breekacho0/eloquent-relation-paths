@@ -29,7 +29,7 @@ final class RelationMetaCache
     /** @var array<string, RelationMeta> */
     private array $memo = [];
 
-    /** @var array<string, array<array-key, mixed>>|null */
+    /** @var array<string, mixed>|null */
     private ?array $compiled = null;
 
     public function __construct(private ?string $compiledPath = null) {}

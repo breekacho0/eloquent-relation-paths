@@ -53,7 +53,7 @@ final class RelationMetaCompiler
      * Public static factories without parameters, declared in the `*Relations` classes themselves, keyed by `Class::method`.
      *
      * @param  list<class-string>  $relationClasses
-     * @return array<string, RelationSegment<Model, Model>>
+     * @return array<string, RelationSegment<never, Model>>
      */
     public static function segmentsOf(array $relationClasses): array
     {
@@ -97,7 +97,7 @@ final class RelationMetaCompiler
     /**
      * The build happens entirely in memory; writing the file is the caller's concern and only after success.
      *
-     * @param  array<array-key, RelationSegment<Model, Model>>  $segments  string key is the `Class::method` label used in errors
+     * @param  array<array-key, RelationSegment<never, Model>>  $segments  string key is the `Class::method` label used in errors
      * @param  list<class-string>  $definitionClasses  classes whose files are additionally part of the fingerprint (`*Relations`)
      * @return array{fingerprint: string, relations: array<string, RelationMeta>}
      */
@@ -143,7 +143,7 @@ final class RelationMetaCompiler
     /**
      * @template T
      *
-     * @param  RelationSegment<Model, Model>  $segment
+     * @param  RelationSegment<never, Model>  $segment
      * @param  callable(): T  $build
      * @return T
      */
