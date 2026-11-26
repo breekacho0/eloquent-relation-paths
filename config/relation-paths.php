@@ -27,8 +27,8 @@ return [
     | Compiled file
     |--------------------------------------------------------------------------
     |
-    | Path of the compiled metadata file. Leave null to use
-    | bootstrap/cache/relation-paths.php.
+    | Path of the compiled metadata file, absolute or relative to base_path().
+    | Leave null to use bootstrap/cache/relation-paths.php.
     |
     */
 

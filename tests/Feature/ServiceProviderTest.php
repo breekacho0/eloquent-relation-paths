@@ -44,6 +44,8 @@ final class ServiceProviderTest extends TestCase
 
     public function test_compiled_file_is_not_read_when_no_directories_are_configured(): void
     {
+        RelationMetaCache::shared()->useCompiledPath('/leftover/relation-paths.php');
+        (new RelationPathsServiceProvider($this->app))->register();
         self::assertNull(RelationMetaCache::shared()->compiledPath());
 
         $file = RelationPathsServiceProvider::compiledPath($this->app);
@@ -67,6 +69,35 @@ final class ServiceProviderTest extends TestCase
 
         config(['relation-paths.compiled' => '/custom/relations.php']);
         self::assertSame('/custom/relations.php', RelationPathsServiceProvider::compiledPath($this->app));
+    }
+
+    public function test_relative_compiled_path_is_resolved_against_base_path(): void
+    {
+        config(['relation-paths.compiled' => 'storage/relation-paths.php']);
+        self::assertSame($this->app->basePath('storage/relation-paths.php'), RelationPathsServiceProvider::compiledPath($this->app));
+
+        foreach (['/abs/relations.php', 'C:\\abs\\relations.php', '\\\\server\\share\\relations.php'] as $absolute) {
+            config(['relation-paths.compiled' => $absolute]);
+            self::assertSame($absolute, RelationPathsServiceProvider::compiledPath($this->app));
+        }
+    }
+
+    public function test_registering_with_empty_directories_resets_a_leftover_compiled_path(): void
+    {
+        RelationMetaCache::shared()->useCompiledPath('/leftover/relation-paths.php');
+
+        (new RelationPathsServiceProvider($this->app))->register();
+
+        self::assertNull(RelationMetaCache::shared()->compiledPath());
+    }
+
+    public function test_registering_with_directories_points_the_cache_at_the_compiled_path(): void
+    {
+        config(['relation-paths.directories' => ['Acme\\Relations\\' => 'src/Relations']]);
+
+        (new RelationPathsServiceProvider($this->app))->register();
+
+        self::assertSame($this->app->bootstrapPath('cache/relation-paths.php'), RelationMetaCache::shared()->compiledPath());
     }
 
     public function test_commands_and_publish_tag_are_registered(): void

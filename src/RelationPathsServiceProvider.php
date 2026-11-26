@@ -18,9 +18,14 @@ final class RelationPathsServiceProvider extends ServiceProvider
     {
         $configured = $app->make('config')->get('relation-paths.compiled');
 
-        return is_string($configured) && $configured !== ''
+        if (! is_string($configured) || $configured === '') {
+            return $app->bootstrapPath('cache/relation-paths.php');
+        }
+
+        // Relative paths follow the same rule as `directories`: the CLI and PHP-FPM have different working directories.
+        return preg_match('~^(/|[A-Za-z]:[/\\\\]|\\\\\\\\)~', $configured) === 1
             ? $configured
-            : $app->bootstrapPath('cache/relation-paths.php');
+            : $app->basePath($configured);
     }
 
     public function register(): void
@@ -28,9 +33,10 @@ final class RelationPathsServiceProvider extends ServiceProvider
         $this->mergeConfigFrom(__DIR__.'/../config/relation-paths.php', 'relation-paths');
 
         // No directories means live mode: a leftover compiled file must not be read.
-        if (self::configuredDirectories($this->app) !== []) {
-            RelationMetaCache::shared()->useCompiledPath(self::compiledPath($this->app));
-        }
+        // The shared cache is process-static, so reset it explicitly instead of leaving earlier state behind.
+        RelationMetaCache::shared()->useCompiledPath(
+            self::configuredDirectories($this->app) !== [] ? self::compiledPath($this->app) : null,
+        );
     }
 
     public function boot(): void
