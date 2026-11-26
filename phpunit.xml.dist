@@ -6,7 +6,7 @@
          cacheDirectory=".phpunit.cache"
          failOnWarning="true"
          failOnRisky="true"
-         failOnDeprecation="false">
+         failOnDeprecation="true">
     <testsuites>
         <testsuite name="default">
             <directory>tests</directory>
@@ -17,7 +17,7 @@
             <group>mysql</group>
         </exclude>
     </groups>
-    <source>
+    <source restrictDeprecations="true">
         <include>
             <directory>src</directory>
         </include>
