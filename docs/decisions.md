@@ -58,6 +58,13 @@ already-resolved metadata. Tests over segments catch drift of a declaration from
 a relation, related model matches). They do not prove key correctness, access rules, constraints inside the
 relation or completeness of the declarations.
 
+## Metadata cache instead of building relations every time
+
+Building a `Relation` object for every segment dominated the overhead of the pre-SQL checks, and the checks need
+only a few facts about it. So only `RelationMeta` is kept: in a per-process memo, optionally backed by a compiled
+PHP file that OPcache can hold in shared memory. A Laravel cache store or Redis was rejected: it would add a network
+round-trip to read data that is static for the lifetime of a release.
+
 ## Compiled file without a runtime freshness check
 
 Comparing a fingerprint on each request costs more than the file saves. The file is rebuilt as part of a deploy or

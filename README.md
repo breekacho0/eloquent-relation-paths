@@ -23,7 +23,7 @@ package checks every segment against the real model before any SQL is built.
 
 - PHPStan rejects a path with the wrong root model or a segment that does not start where the previous one ended.
 - `whereHasPath()` and `RelationLoads::compile()` verify the path against the real relations before SQL.
-- `RelationLoad` restricts the selected columns of a relation and verifies that the keys needed to hydrate it are selected.
+- `RelationLoad` describes an eager load with optional columns; `RelationLoads::compile()` verifies that the keys needed to hydrate it are selected.
 - Relation metadata is cached per process and can be compiled into a file for production.
 
 The package was extracted from a production Laravel application. It is the foundation of
@@ -76,6 +76,11 @@ class Post extends Model
     }
 }
 
+class Comment extends Model
+{
+    // table `comments` with `post_id`, `status`
+}
+
 class Account extends Model
 {
     /** @return HasMany<Post, $this> */
@@ -89,7 +94,8 @@ class Account extends Model
 ### 1. Declare segments
 
 One class per source model, one public static method without parameters per relation. The class name must end
-with `Relations` (this matters for the compiled cache, see below).
+with `Relations` (this matters for the compiled cache, see below). Every public static method of such a class is
+treated as a segment factory, so do not add other public static helpers to it.
 
 ```php
 use Breekacho0\RelationPaths\RelationSegment;
@@ -140,10 +146,12 @@ $posts->toString(); // "account.posts"
 
 ```php
 RelationPath::from(Account::class, PostRelations::comments());
-// PHPStan: the segment's source (Post) is incompatible with the root (Account)
+// PHPStan: Parameter #2 $first of static method RelationPath::from() expects never,
+// RelationSegment<Post, Comment> given. (The segment's source, Post, is incompatible with the root, Account;
+// "expects never" is how the conditional parameter type reports it.)
 
 RelationPath::from(Post::class, PostRelations::account())->then(PostRelations::comments());
-// PHPStan: the next segment must start at Account, not Post
+// PHPStan: the next segment must start at Account (the leaf of the path), not Post
 ```
 
 ### 3. Filter by a path
@@ -183,7 +191,7 @@ public function newEloquentBuilder($query): PostQuery
 ```php
 $path = RelationPath::from(Post::class, PostRelations::comments());
 
-Post::query()->whereHasPath($path, fn (Builder $comments) => $comments->where('status', 'paid'));
+Post::query()->whereHasPath($path, fn (Builder $comments) => $comments->where('status', 'approved'));
 // same SQL and bindings as whereHas('comments', ...)
 ```
 
@@ -224,11 +232,16 @@ it has one.
 |---|---|---|
 | `BelongsTo`, `HasOne`, `HasMany` | yes | yes |
 | `BelongsToMany` | yes | yes (columns are qualified with the related table; the pivot is still hydrated) |
-| `MorphToMany` and any other type | yes | no: `UnsupportedRelationType` |
+| `MorphToMany` | yes | no: `UnsupportedRelationType` |
 | `MorphTo` | no: `InvalidRelationPath` | no |
 
-A path made of supported segments can always be used with `whereHasPath()` and with a load that has no explicit
-column restriction; column restriction is what needs the key information.
+Key checks need to know the relation's keys, which only the supported types provide. `compile()` runs them (and
+throws `UnsupportedRelationType` for any other type) whenever **either side** of a segment is restricted: the
+parent side (the root query's `select()`, or the previous segment's columns) or the child side (`columns()` on the
+load, or the relation's own `select`). If neither side is restricted no key check is made, so a `MorphToMany` load
+without any `select` and without `columns()` is accepted. `whereHasPath()` makes no key checks.
+
+Through relations (`HasOneThrough`, `HasManyThrough`) are not covered by tests; do not rely on them.
 
 ## Configuration
 
@@ -270,8 +283,10 @@ PHPStan reject:
 
 Limitations (see [docs/relation-paths.md](docs/relation-paths.md#static-analysis-limits)):
 
-- Loading a path rooted at a **parent** class on a **subclass** root is reported by PHPStan only from level 7;
-  the runtime rejects the opposite direction (a subclass-only segment on a parent root) before SQL.
+- Loading a path rooted at a **parent** class on a **subclass** root is valid and accepted at runtime, but PHPStan
+  from level 7 reports it as a false positive. Workaround: build the path from the subclass root, e.g.
+  `RelationPath::from(BackendPost::class, PostRelations::account())`. The opposite direction (a subclass-only
+  segment on a parent root) is rejected by the runtime before SQL.
 - The relation name inside a segment factory is a string: a typo is caught by the runtime check, not by PHPStan.
 - A `whereHas()` callback is typed as `Builder<covariant Model>`; the concrete builder class is not known statically.
 
@@ -286,12 +301,12 @@ Limitations (see [docs/relation-paths.md](docs/relation-paths.md#static-analysis
 
 ```bash
 composer install
-composer test      # PHPUnit, excludes the "mysql" group; uses SQLite in memory
+composer test      # PHPUnit; database tests use in-memory SQLite
 composer analyse   # PHPStan, level max
 composer format    # Pint
 ```
 
-Docker is not required. CI runs the tests on PHP 8.3 and 8.4 against Laravel 11, 12 and 13, with both
+Docker is not required. Tests run on SQLite only; other database engines are not exercised in CI. CI runs the tests on PHP 8.3 and 8.4 against Laravel 11, 12 and 13, with both
 `--prefer-lowest` and stable dependencies, plus a static job (PHPStan and Pint) on PHP 8.3 with Laravel 11.
 
 ## License

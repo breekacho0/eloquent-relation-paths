@@ -16,7 +16,8 @@ projection, writes) belong there, not here.
 - Restrict columns with `RelationLoad::of($path)->columns(...)` and `RelationLoads::forModel(Root::class)->compile(...)`.
   The package never adds columns for you: select the hydration keys explicitly.
 - A subclass's `*Relations` class declares only the relations the subclass overrides.
-- `MorphTo` is unsupported. Column restriction supports `BelongsTo`, `HasOne`, `HasMany`, `BelongsToMany`.
+- `MorphTo` is unsupported. Key checks (needed whenever a root `select`, `columns()` or a relation `select` restricts columns) support only
+  `BelongsTo`, `HasOne`, `HasMany`, `BelongsToMany`; other types throw `UnsupportedRelationType`.
 - Relation methods must build without queries, and their type, related model, keys and `select` must be
   stable for the lifetime of the process.
 - With `relation-paths.directories` configured, rebuild the compiled file (`relation-paths:cache`) after changing
@@ -25,7 +26,7 @@ projection, writes) belong there, not here.
 ## Working on the package
 
 ```bash
-composer test      # PHPUnit, excludes group "mysql"
+composer test      # PHPUnit; database tests use in-memory SQLite
 composer analyse   # PHPStan level max
 composer format    # Pint
 ```

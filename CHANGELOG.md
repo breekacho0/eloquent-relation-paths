@@ -22,7 +22,7 @@ First release, extracted from a production Laravel application.
 - `relation-paths:cache` and `relation-paths:clear` commands, hooked into `optimize` / `optimize:clear` when
   `relation-paths.directories` is configured.
 - Config `relation-paths` (`directories`, `compiled`), publish tag `relation-paths-config`.
-- Support for PHP 8.3 and 8.4, Laravel 11.27.1+, 12 and 13; PHPStan analysis at level max.
+- Requires PHP ^8.3 and Laravel 11.27.1+, 12 or 13; tested on PHP 8.3 and 8.4; PHPStan analysis at level max.
 
 ### Notes
 
@@ -33,3 +33,5 @@ First release, extracted from a production Laravel application.
 ### Compatibility
 
 - No changes are needed for Laravel 12 or 13.
+
+[0.1.0]: https://github.com/breekacho0/eloquent-relation-paths/releases/tag/v0.1.0

@@ -41,14 +41,20 @@ used as they are.
 
 ### `relation-paths:cache`
 
-Removes the previous file, compiles everything in memory and writes the new file atomically, only on success. It
-fails with a non-zero exit code and a `Class::method` in the message, leaving no file, when:
+Removes the previous file, compiles everything in memory and writes the new file atomically, only on success.
+With no directories configured it fails immediately and leaves an existing file untouched. In the cases below it
+fails with a non-zero exit code and a `Class::method` in the message, leaving no file:
 
-- no directories are configured;
 - a directory does not exist or contains no `*Relations.php` class;
 - a relations class cannot be loaded, or has no public static factories;
 - a factory requires parameters or does not return a `RelationSegment`;
 - a segment fails on its declared source model.
+
+Discovery rules: only `*Relations.php` files directly inside each configured directory are considered (it is not
+recursive); the class name is the namespace prefix plus the file name, so the files must follow that layout. Every
+public static method declared in such a class (not inherited) is treated as a factory, so a public static helper
+with parameters, or one that returns something else, fails the build. Files outside this convention are not
+discovered.
 
 What is compiled: every public static factory declared in the `*Relations.php` classes of the configured
 directories, for the declared source and for every subclass among the sources and related models of those
@@ -79,7 +85,8 @@ A stale file leads to wrong keys or a wrong related model in the pre-SQL checks.
 `bootstrap/cache` is copied between releases, the cache step is skipped in a deploy, or code is edited in place.
 
 In a deploy script, run `relation-paths:cache` explicitly and let a failure fail the deploy; `optimize` is
-convenient locally but check how your Laravel version reports a failing subtask before relying on its exit code.
+convenient locally, but some Laravel 11 releases exit with code 0 even when a subtask fails, so do not rely on its
+exit code in a deploy.
 
 ## Robustness
 

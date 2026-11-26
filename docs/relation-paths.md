@@ -119,7 +119,9 @@ Checks done before SQL:
   - `BelongsTo`: the foreign key on the parent, the owner key on the related model;
   - `HasOne` / `HasMany`: the local key on the parent, the foreign key on the related model;
   - `BelongsToMany`: the parent key and the related key (columns are qualified with the related table).
-- A restriction on any other relation type throws `UnsupportedRelationType`.
+- Any other relation type throws `UnsupportedRelationType`. These key checks run for a segment whenever either side
+  is restricted: the parent side (the root query's `select()` or the previous segment's columns) or the child side
+  (`columns()` or the relation's own `select`). With no restriction on either side nothing is checked.
 
 ### How columns are determined
 
@@ -135,8 +137,9 @@ The parent side of the first segment uses the root query's `select`.
 
 Column parsing rules: a table prefix is ignored, `x as y` counts as `y`, an empty list, `*` and `table.*` contain
 every key, and a list made only of `DB::raw()` expressions is an unknown projection (a required key is then
-reported missing). `other.id` is counted as `id`; an alias without `as` is not recognised, which is a safe failure
-(an error before SQL).
+reported missing). Known false positive: the table prefix is dropped, so `other.id` is counted as `id`, and a
+joined table's column can satisfy the key check while the real key is absent, giving a silently empty relation.
+An alias without `as` is not recognised, which is a safe failure (an error before SQL).
 
 If neither the parent nor the child side has an explicit projection, no key check is needed and none is made.
 
@@ -146,7 +149,7 @@ If neither the parent nor the child side has an explicit projection, no key chec
 |---|---|
 | `InvalidRelationPath` | wrong source, missing or non-relation method, unexpected related model, `MorphTo`, incompatible root |
 | `MissingRelationKey` | a key needed to hydrate a segment is not in the selected columns |
-| `UnsupportedRelationType` | column restriction on a type other than the supported ones |
+| `UnsupportedRelationType` | a key check is needed (a restricted parent or child side) for a type that is not `BelongsTo`, `HasOne`, `HasMany` or `BelongsToMany` |
 
 All extend `InvalidArgumentException`.
 
@@ -157,7 +160,8 @@ reasons it cannot catch everything:
 
 - A base class / subclass pair is "maybe" for PHPStan and is let through. The runtime rejects a subclass segment
   at a parent root, a subclass path at a parent root in `compile()`, and similar cases before SQL. Loading a
-  path rooted at a parent class at a subclass root is reported by PHPStan only from level 7.
+  path rooted at a parent class at a subclass root is valid and accepted at runtime, but PHPStan from level 7 reports it as a false positive ("maybe" types). Build the
+  path from the subclass root instead: `RelationPath::from(BackendPost::class, PostRelations::account())`.
 - A hand-written `@var` that narrows `RelationPath<Parent, X>` to `RelationPath<Child, X>` passes both PHPStan and
   the runtime root check; the guarantee comes from `from()`.
 - A root given as `class-string<Model>` or `Model::class` is inferred as `Model`; an abstract class fails with a
@@ -171,8 +175,14 @@ A test that calls every segment factory and resolves it against the model catche
 the relation: the method exists, it is a relation, the related model matches.
 
 ```php
-foreach ($segments as $segment) {
-    RelationPath::from($segment->source(), $segment); // throws InvalidRelationPath on drift
+use Breekacho0\RelationPaths\RelationMetaCompiler;
+use Breekacho0\RelationPaths\RelationResolver;
+
+$classes = RelationMetaCompiler::discover(__DIR__.'/../src/Relations', 'Acme\\Blog\\Relations\\');
+
+foreach (RelationMetaCompiler::segmentsOf($classes) as $label => $segment) {
+    // throws InvalidRelationPath on drift
+    (new RelationResolver)->resolve($segment, new ($segment->source()));
 }
 ```
 
@@ -183,9 +193,9 @@ business meaning. Cover hydration with separate database tests.
 ## Known limitations
 
 - `MorphTo` is not supported.
-- Column restriction works only for `BelongsTo`, `HasOne`, `HasMany` and `BelongsToMany` (not `MorphToMany`).
+- Key checks (and so column restriction) work only for `BelongsTo`, `HasOne`, `HasMany` and `BelongsToMany` (not
+  `MorphToMany`). Through relations are not covered by tests.
 - Key checks look at column names only; they do not know the actual database schema.
 - Eloquent enables its lazy-loading guard only when more than one model is hydrated, so strict lazy loading does
   not catch a missing relation when a single row is read.
-- Behaviour was developed against SQLite in tests; nothing in the package is database-specific, but it has not been
-  exercised on other engines in this repository.
+- Tests run on SQLite only; other database engines are not exercised in CI.
