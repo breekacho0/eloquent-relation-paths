@@ -20,8 +20,14 @@ jobs:
           extensions: pdo_sqlite
           coverage: none
 
-      - name: Install dependencies
-        run: composer install --prefer-dist --no-interaction --no-progress
+      - name: Allow Laravel 11 (flagged by security advisories)
+        run: composer config audit.block-insecure false
+
+      - name: Install dependencies (Laravel 11)
+        run: |
+          composer require "illuminate/console:^11.27.1" "illuminate/database:^11.27.1" "illuminate/filesystem:^11.27.1" "illuminate/support:^11.27.1" --no-update --no-interaction
+          composer require "orchestra/testbench:^9.0" --dev --no-update --no-interaction
+          composer update --prefer-dist --no-interaction --no-progress -W
 
       - name: PHPStan
         run: composer analyse

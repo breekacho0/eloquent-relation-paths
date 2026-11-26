@@ -33,8 +33,8 @@ jobs:
           extensions: pdo_sqlite
           coverage: none
 
-      - name: Allow Laravel 11 (flagged by security advisories)
-        if: matrix.laravel == '11'
+      - name: Allow packages flagged by security advisories (declared floors must be installable)
+        if: matrix.laravel == '11' || matrix.prefer == 'lowest'
         run: composer config audit.block-insecure false
 
       - name: Install dependencies

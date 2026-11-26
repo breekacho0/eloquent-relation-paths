@@ -141,14 +141,14 @@ final class RelationPathsCommandsTest extends TestCase
             self::assertSame(KeyAccount::class, RelationResolver::shared()->resolve(KeyPostRelations::account(), new BackendKeyPost));
 
             $map = RelationLoads::forModel(BackendKeyPost::class)->compile(
-                BackendKeyPost::query()->select('id', 'account_id'), // @phpstan-ignore argument.type (the fixture's newEloquentBuilder returns the parent KeyPostQuery)
+                BackendKeyPost::query()->select('id', 'account_id'),
                 RelationLoad::of($path)->columns('id'),
             );
             self::assertSame(['account'], array_keys($map));
 
             try {
                 RelationLoads::forModel(BackendKeyPost::class)->compile(
-                    BackendKeyPost::query()->select('id'), // @phpstan-ignore argument.type (the fixture's newEloquentBuilder returns the parent KeyPostQuery)
+                    BackendKeyPost::query()->select('id'),
                     RelationLoad::of($path)->columns('id'),
                 );
                 self::fail('Expected MissingRelationKey');

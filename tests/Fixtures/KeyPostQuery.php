@@ -8,10 +8,12 @@ use Breekacho0\RelationPaths\Concerns\QueriesRelationPaths;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
- * @extends Builder<KeyPost>
+ * @template TModel of KeyPost
+ *
+ * @extends Builder<TModel>
  */
 final class KeyPostQuery extends Builder
 {
-    /** @use QueriesRelationPaths<KeyPost> */
+    /** @use QueriesRelationPaths<TModel> */
     use QueriesRelationPaths;
 }

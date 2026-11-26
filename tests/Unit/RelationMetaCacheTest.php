@@ -343,7 +343,7 @@ final class RelationMetaCacheTest extends TestCase
             static fn (): array => $loads->compile(KeyPost::query(), RelationLoad::of(RelationPath::from(KeyPost::class, KeyPostRelations::comments()))->columns('id')),
             static fn (): array => $loads->compile(KeyPost::query(), RelationLoad::of(RelationPath::from(KeyPost::class, KeyPostRelations::watchers()))->columns('id')),
             static fn (): array => RelationLoads::forModel(BackendKeyPost::class)->compile(
-                BackendKeyPost::query()->select('id', 'account_id'), // @phpstan-ignore argument.type (the fixture's newEloquentBuilder returns the parent KeyPostQuery)
+                BackendKeyPost::query()->select('id', 'account_id'),
                 RelationLoad::of(RelationPath::from(BackendKeyPost::class, BackendKeyPostRelations::account()))->columns('id'),
             ),
             static fn (): array => RelationLoads::forModel(CountingKeyPost::class)->compile(

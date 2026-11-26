@@ -20,10 +20,14 @@ class KeyPost extends Model
 
     /**
      * @param  Builder  $query
+     * @return KeyPostQuery<static>
      */
     public function newEloquentBuilder($query): KeyPostQuery
     {
-        return new KeyPostQuery($query);
+        /** @var KeyPostQuery<static> $builder */
+        $builder = new KeyPostQuery($query);
+
+        return $builder;
     }
 
     /**

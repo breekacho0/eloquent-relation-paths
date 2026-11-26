@@ -290,7 +290,7 @@ final class RelationLoadsTest extends TestCase
     {
         $this->withoutSql(function (): void {
             $map = RelationLoads::forModel(BackendKeyPost::class)->compile(
-                BackendKeyPost::query()->select('id', 'account_id'), // @phpstan-ignore argument.type (the fixture's newEloquentBuilder returns the parent KeyPostQuery)
+                BackendKeyPost::query()->select('id', 'account_id'),
                 RelationLoad::of(RelationPath::from(KeyPost::class, KeyPostRelations::account()))->columns('id'), // @phpstan-ignore argument.type (intentional: a parent-root path at a subclass root)
             );
 
