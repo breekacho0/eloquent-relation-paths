@@ -5,15 +5,15 @@ Short records of why the package works the way it does. Each section covers one 
 ## Typed paths instead of strings
 
 Static analysis sees only constant arguments at the call site. It misses lists returned from methods, `array $with`
-parameters, `load()` / `loadMissing()` and anything inside a custom builder. In a real codebase, 4 of 7
-relation-name typos went unnoticed. We rejected passing strings around and "just being careful".
+parameters, `load()` / `loadMissing()` and anything inside a custom builder. A check of a real codebase found
+4 of 7 relation-name typos that static analysis missed. We rejected passing strings around and "just being careful".
 
 ## Segment classes, not enums
 
 We tried a backed enum with one case per relation first. All cases of one enum have the same type, so PHPStan
 checked only the root. The runtime had to check whether neighboring segments fit together. Adding a
 `relatedModel()` to each case gave no static benefit. Segments as typed values (`RelationSegment<TSource, TRelated>`)
-let PHPStan check the entire chain. We accept the duplicated related model, in the relation method and in the
+let PHPStan check the entire chain. We accept that you declare the related model twice: in the relation method and in the
 segment's `@return`. The resolver and a test over the segments catch drift.
 
 `TSource` is contravariant, so a subclass can reuse the parent's segments without redeclaring them. The properties

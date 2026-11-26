@@ -26,7 +26,7 @@ package checks every segment against the real model before it builds any SQL.
 - `RelationLoad` describes an eager load with optional columns. `RelationLoads::compile()` checks that the keys needed to hydrate it are selected.
 - The package caches relation metadata per process. You can also compile it into a file for production.
 
-The package was extracted from a production Laravel application. `breekacho0/eloquent-repository` builds on it.
+The package was extracted from a production Laravel application. `breekacho0/eloquent-repository` builds on this package.
 
 ## Requirements
 
@@ -234,8 +234,8 @@ relation's own `select` then applies, if it has one.
 | `MorphToMany` | yes | no: `UnsupportedRelationType` |
 | `MorphTo` | no: `InvalidRelationPath` | no |
 
-Key checks need the relation's keys, and only the supported types provide them. `compile()` runs the checks
-whenever **either side** of a segment is restricted, and throws `UnsupportedRelationType` for any other type.
+Key checks need the relation's keys, and only the supported types provide them. When **either side** of a
+segment is restricted, `compile()` runs the checks. For any other type it then throws `UnsupportedRelationType`.
 The parent side is restricted by the root query's `select()` or the previous segment's columns. The child side is
 restricted by `columns()` on the load or the relation's own `select`. If neither side is restricted, `compile()`
 makes no key check. A `MorphToMany` load without any `select` and without `columns()` is therefore accepted.

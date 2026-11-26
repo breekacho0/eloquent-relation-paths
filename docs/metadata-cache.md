@@ -1,9 +1,8 @@
 # Relation metadata cache
 
-The checks that run before SQL (`RelationPath::from()` / `then()`, `RelationLoads::compile()`, `whereHasPath()`)
-need only a few facts about a relation: its type, the related model, the parent and related keys (for the
-supported types) and its own `select`, normalized. `RelationMeta` holds those facts. The `Relation` object is
-never cached.
+`RelationPath::from()` / `then()`, `RelationLoads::compile()` and `whereHasPath()` check paths before SQL. These
+checks need only a relation's metadata: its type, related model, normalized own `select` and, for the supported
+types, its parent and related keys. `RelationMeta` holds exactly that metadata. The `Relation` object isn't cached.
 
 The cache key is "actual model class + relation name", never the declared source or the path string. A subclass
 that overrides a relation gets its own entry and can't hide behind its parent's.
@@ -23,7 +22,7 @@ The cache has two layers.
 ## Modes
 
 - **Live (default).** `relation-paths.directories` is empty. The package doesn't read the compiled file, even a
-  leftover one, and doesn't register the optimize hook. This suits development.
+  leftover one, and doesn't register the optimize hook. This suits development and applications that don't need the file.
 - **Compiled.** `directories` is set. The provider points the cache at the compiled file and registers
   `relation-paths:cache` / `relation-paths:clear` with `optimize` / `optimize:clear`.
 
@@ -45,8 +44,8 @@ Windows drive and UNC paths, are used as is.
 ### `relation-paths:cache`
 
 The command removes the previous file, compiles everything in memory and writes the new file atomically, only on
-success. With no directories configured, it fails immediately and leaves an existing file untouched. In these
-cases it fails with a non-zero exit code and a message naming the directory, class or `Class::method` at fault,
+success. With no directories configured, it fails immediately and leaves an existing file untouched. In the
+cases below it fails with a non-zero exit code and a message naming the directory, class or `Class::method` at fault,
 and leaves no file:
 
 - a directory does not exist or contains no `*Relations.php` class;
@@ -62,14 +61,14 @@ Discovery rules:
   takes parameters or returns something else fails the build.
 - Files outside this convention aren't discovered.
 
-The file contains every public static factory declared in the configured `*Relations.php` classes, for the
-declared source and for every subclass among the sources and related models of those segments. The command skips a
-subclass override that is incompatible with the segment. The runtime rejects it the same way as without a file.
+For each discovered factory, the file holds metadata for the declared source. It also holds metadata for
+every subclass that appears as a source or related model of those segments. The command skips an
+incompatible subclass override. The runtime rejects it the same way as without a file.
 
 ### `relation-paths:clear`
 
 This command resets the memo of the current process and deletes the file. A missing file counts as success. A
-file that can't be deleted is a failure (non-zero exit code). If another user built the cache, for example root,
+file that can't be deleted is a failure (non-zero exit code). If another user built the cache (for example root),
 remove it as that user.
 
 The package registers both commands through `ServiceProvider::optimizes()` under the key `relation-paths`, so
@@ -77,9 +76,9 @@ The package registers both commands through `ServiceProvider::optimizes()` under
 
 ## Staleness
 
-The package does **not** compare the compiled file or the process memo with your code at runtime. The file stores
-a `fingerprint`, a SHA-1 of the `*Relations` classes, the models involved and their parents. Checking it would
-cost more than it saves, so it is informational only.
+The package does **not** compare the compiled file or the memo with your code at runtime. The file stores
+a `fingerprint`, a SHA-1 of the `*Relations` classes, the models involved and their parents. Checking it on every
+request would cost more than it saves, so it's informational only.
 
 After you change a `*Relations` class or a model's relations, do this:
 
@@ -92,7 +91,7 @@ A stale file gives wrong keys or a wrong related model in the pre-SQL checks. It
 
 In a deploy script, run `relation-paths:cache` explicitly and let a failure fail the deploy. `optimize` is
 convenient locally, but some Laravel 11 releases exit with code 0 even when a subtask fails, so don't rely on
-its exit code there.
+its exit code in a deploy.
 
 ## Robustness
 
