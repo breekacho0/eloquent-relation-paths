@@ -6,4 +6,3 @@
 /phpstan.neon.dist export-ignore
 /pint.json export-ignore
 /.editorconfig export-ignore
-/AGENTS.md export-ignore

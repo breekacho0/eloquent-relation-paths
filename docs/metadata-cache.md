@@ -34,7 +34,7 @@ return [
 ];
 ```
 
-Relative directories are resolved against `base_path()`; absolute paths (including Windows drive and UNC paths) are
+Relative directories and a relative `compiled` path are resolved against `base_path()`; absolute paths (including Windows drive and UNC paths) are
 used as they are.
 
 ## Commands
@@ -43,7 +43,7 @@ used as they are.
 
 Removes the previous file, compiles everything in memory and writes the new file atomically, only on success.
 With no directories configured it fails immediately and leaves an existing file untouched. In the cases below it
-fails with a non-zero exit code and a `Class::method` in the message, leaving no file:
+fails with a non-zero exit code and a message naming the directory, class or `Class::method` at fault, leaving no file:
 
 - a directory does not exist or contains no `*Relations.php` class;
 - a relations class cannot be loaded, or has no public static factories;

@@ -52,8 +52,9 @@ Rules:
   `RelationSegment<never, Model>` where the source is irrelevant.
 - The cache key is "actual class + relation name". Do not key by declared source or path string.
 - Do not cache `Relation` objects; only `RelationMeta`.
-- A stale or corrupted compiled file must fail loudly with the hint to run `relation-paths:clear` then
-  `relation-paths:cache`; a missing file means live fallback.
+- A corrupted compiled file must fail loudly with the hint to run `relation-paths:clear` then
+  `relation-paths:cache`; a stale one is not detected at runtime (rebuild after changing relation classes, see
+  `docs/metadata-cache.md#staleness`); a missing file means live fallback.
 - Tests that need a database use in-memory SQLite (`tests/Database/`); keep fixtures small.
 - Update `CHANGELOG.md` and the docs in `docs/` when behaviour changes.
 - Commit messages follow Conventional Commits.

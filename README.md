@@ -254,7 +254,7 @@ php artisan vendor:publish --tag=relation-paths-config
 | Key | Default | Meaning |
 |---|---|---|
 | `directories` | `[]` | Map of namespace prefix to a directory with `*Relations.php` classes, e.g. `'Acme\\Blog\\Relations\\' => 'src/Relations'`. Relative paths are resolved against `base_path()`. |
-| `compiled` | `null` | Path of the compiled metadata file; `null` means `bootstrap/cache/relation-paths.php`. |
+| `compiled` | `null` | Path of the compiled metadata file, absolute or relative to `base_path()`; `null` means `bootstrap/cache/relation-paths.php`. |
 
 With no `directories` the package works in **live mode**: relation metadata is built on first use and memoized
 for the lifetime of the process. The compiled file is not read and the optimize hook is not registered.
@@ -284,7 +284,7 @@ PHPStan reject:
 Limitations (see [docs/relation-paths.md](docs/relation-paths.md#static-analysis-limits)):
 
 - Loading a path rooted at a **parent** class on a **subclass** root is valid and accepted at runtime, but PHPStan
-  from level 7 reports it as a false positive. Workaround: build the path from the subclass root, e.g.
+  from level 7 reports it as a false positive. Workaround: build the path from the subclass root (for example `BackendPost extends Post`), e.g.
   `RelationPath::from(BackendPost::class, PostRelations::account())`. The opposite direction (a subclass-only
   segment on a parent root) is rejected by the runtime before SQL.
 - The relation name inside a segment factory is a string: a typo is caught by the runtime check, not by PHPStan.
