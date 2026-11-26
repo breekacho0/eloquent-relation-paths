@@ -4,30 +4,29 @@
 [![static](https://github.com/breekacho0/eloquent-relation-paths/actions/workflows/static.yml/badge.svg)](https://github.com/breekacho0/eloquent-relation-paths/actions/workflows/static.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Typed, statically analysable relation paths for Eloquent.
+Typed relation paths for Eloquent that PHPStan can check.
 
 ## The problem
 
-Eloquent refers to relations by string: `with('account.profile')`, `whereHas('comments')`, `load('author')`.
-A typo, a renamed relation or a path starting from the wrong model is invisible to static analysis as soon
-as the string is not a literal at the call site: a list returned from a method, an `array $with` parameter,
-`load()` / `loadMissing()`, or anything inside a custom query builder. It fails at runtime, or worse, silently
-loads nothing.
+Eloquent names relations with strings: `with('account.profile')`, `whereHas('comments')`, `load('author')`.
+Static analysis can't see a typo, a renamed relation or a path that starts from the wrong model once the string
+isn't a literal at the call site. That covers a list returned from a method, an `array $with` parameter,
+`load()` / `loadMissing()` and anything inside a custom query builder. The mistake fails at runtime or, worse,
+silently loads nothing.
 
 ## The solution
 
-A relation is described once by a small typed value, a **segment**: `RelationSegment<TSource, TRelated>`.
-Segments are chained into a **path**: `RelationPath<TRoot, TLeaf>`. Paths are plain objects, so they can be
-passed through layers, stored in constants and checked by PHPStan like any other typed value. At runtime the
-package checks every segment against the real model before any SQL is built.
+You describe each relation once with a typed value, a **segment**: `RelationSegment<TSource, TRelated>`.
+You chain segments into a **path**: `RelationPath<TRoot, TLeaf>`. Paths are plain objects. You can pass them
+between layers, store them in constants and let PHPStan check them like any other typed value. At runtime the
+package checks every segment against the real model before it builds any SQL.
 
-- PHPStan rejects a path with the wrong root model or a segment that does not start where the previous one ended.
-- `whereHasPath()` and `RelationLoads::compile()` verify the path against the real relations before SQL.
-- `RelationLoad` describes an eager load with optional columns; `RelationLoads::compile()` verifies that the keys needed to hydrate it are selected.
-- Relation metadata is cached per process and can be compiled into a file for production.
+- PHPStan rejects a path with the wrong root model, or a segment that doesn't start where the previous one ended.
+- `whereHasPath()` and `RelationLoads::compile()` check the path against the real relations before SQL.
+- `RelationLoad` describes an eager load with optional columns. `RelationLoads::compile()` checks that the keys needed to hydrate it are selected.
+- The package caches relation metadata per process. You can also compile it into a file for production.
 
-The package was extracted from a production Laravel application. It is the foundation of
-`breekacho0/eloquent-repository`, which builds on it.
+The package was extracted from a production Laravel application. `breekacho0/eloquent-repository` builds on it.
 
 ## Requirements
 
@@ -38,7 +37,7 @@ The service provider is auto-discovered.
 
 ## Installation
 
-Until the package is on Packagist, install it from GitHub by adding a `vcs` repository to your `composer.json`:
+The package isn't on Packagist yet. Add a `vcs` repository to your `composer.json`:
 
 ```json
 {
@@ -93,9 +92,9 @@ class Account extends Model
 
 ### 1. Declare segments
 
-One class per source model, one public static method without parameters per relation. The class name must end
-with `Relations` (this matters for the compiled cache, see below). Every public static method of such a class is
-treated as a segment factory, so do not add other public static helpers to it.
+Write one class per source model, with one public static method without parameters per relation. The class name
+must end with `Relations`, because the compiled cache relies on it. The package treats every public static method
+of such a class as a segment factory, so don't add other public static helpers to it.
 
 ```php
 use Breekacho0\RelationPaths\RelationSegment;
@@ -125,12 +124,12 @@ final class AccountRelations
 }
 ```
 
-The relation name is still a string here, but it is written once, and the segment is verified against the model
-at runtime (the method must exist, be public, return a `Relation`, and return the declared related model).
+The relation name is still a string, but you write it once. At runtime the package checks the segment against
+the model: the method must exist, be public, return a `Relation` and return the declared related model.
 
 ### 2. Build paths
 
-The root model is passed explicitly; `then()` continues from the leaf of the path:
+You pass the root model explicitly. `then()` continues from the leaf of the path:
 
 ```php
 use Breekacho0\RelationPaths\RelationPath;
@@ -142,13 +141,13 @@ $posts = RelationPath::from(Post::class, PostRelations::account())
 $posts->toString(); // "account.posts"
 ```
 
-`from()` and `then()` resolve the segment immediately and throw `InvalidRelationPath` if it does not match the model.
+`from()` and `then()` resolve the segment immediately. They throw `InvalidRelationPath` if it doesn't match the model.
 
 ```php
 RelationPath::from(Account::class, PostRelations::comments());
 // PHPStan: Parameter #2 $first of static method RelationPath::from() expects never,
-// RelationSegment<Post, Comment> given. (The segment's source, Post, is incompatible with the root, Account;
-// "expects never" is how the conditional parameter type reports it.)
+// RelationSegment<Post, Comment> given. (The segment's source, Post, doesn't fit the root, Account;
+// "expects never" is how the conditional parameter type reports that.)
 
 RelationPath::from(Post::class, PostRelations::account())->then(PostRelations::comments());
 // PHPStan: the next segment must start at Account (the leaf of the path), not Post
@@ -195,14 +194,14 @@ Post::query()->whereHasPath($path, fn (Builder $comments) => $comments->where('s
 // same SQL and bindings as whereHas('comments', ...)
 ```
 
-`whereHasPath()` checks that the path's root is compatible with the builder's model and walks the whole chain on
-the builder's actual model class before delegating to `whereHas()`. A path rooted at another model throws
-`InvalidRelationPath` without touching the database.
+`whereHasPath()` checks that the path's root fits the builder's model. It walks the whole chain on the builder's
+actual model class, then delegates to `whereHas()`. A path rooted at another model throws `InvalidRelationPath`
+without touching the database.
 
 ### 4. Load a path with explicit columns
 
 `RelationLoad` describes one eager load, optionally with a column list. `RelationLoads::compile()` turns loads
-into the map accepted by `with()`:
+into the map that `with()` accepts:
 
 ```php
 use Breekacho0\RelationPaths\RelationLoad;
@@ -220,11 +219,11 @@ $with = RelationLoads::forModel(Post::class)->compile(
 $post = $query->with($with)->first();
 ```
 
-Before SQL, `compile()` checks that each path belongs to the root model and that the keys needed to hydrate every
-segment are present in the selected columns (the root `select`, the explicit `columns()` of each load, or the
-relation's own `select`). A missing key throws `MissingRelationKey` instead of silently returning an empty
-relation. `columns()` with no arguments means "no explicit restriction": the relation's own `select` applies, if
-it has one.
+Before SQL, `compile()` checks that each path belongs to the root model. It also checks that the selected columns
+contain the keys needed to hydrate every segment. The selected columns come from the root `select`, the explicit
+`columns()` of each load or the relation's own `select`. A missing key throws `MissingRelationKey` instead of
+silently returning an empty relation. `columns()` with no arguments means "no explicit restriction". The
+relation's own `select` then applies, if it has one.
 
 ## Supported relation types
 
@@ -235,17 +234,18 @@ it has one.
 | `MorphToMany` | yes | no: `UnsupportedRelationType` |
 | `MorphTo` | no: `InvalidRelationPath` | no |
 
-Key checks need to know the relation's keys, which only the supported types provide. `compile()` runs them (and
-throws `UnsupportedRelationType` for any other type) whenever **either side** of a segment is restricted: the
-parent side (the root query's `select()`, or the previous segment's columns) or the child side (`columns()` on the
-load, or the relation's own `select`). If neither side is restricted no key check is made, so a `MorphToMany` load
-without any `select` and without `columns()` is accepted. `whereHasPath()` makes no key checks.
+Key checks need the relation's keys, and only the supported types provide them. `compile()` runs the checks
+whenever **either side** of a segment is restricted, and throws `UnsupportedRelationType` for any other type.
+The parent side is restricted by the root query's `select()` or the previous segment's columns. The child side is
+restricted by `columns()` on the load or the relation's own `select`. If neither side is restricted, `compile()`
+makes no key check. A `MorphToMany` load without any `select` and without `columns()` is therefore accepted.
+`whereHasPath()` makes no key checks.
 
-Through relations (`HasOneThrough`, `HasManyThrough`) are not covered by tests; do not rely on them.
+Tests don't cover through relations (`HasOneThrough`, `HasManyThrough`), so don't rely on them.
 
 ## Configuration
 
-Publish the config file (optional):
+Publish the config file if you need it:
 
 ```bash
 php artisan vendor:publish --tag=relation-paths-config
@@ -253,11 +253,11 @@ php artisan vendor:publish --tag=relation-paths-config
 
 | Key | Default | Meaning |
 |---|---|---|
-| `directories` | `[]` | Map of namespace prefix to a directory with `*Relations.php` classes, e.g. `'Acme\\Blog\\Relations\\' => 'src/Relations'`. Relative paths are resolved against `base_path()`. |
-| `compiled` | `null` | Path of the compiled metadata file, absolute or relative to `base_path()`; `null` means `bootstrap/cache/relation-paths.php`. |
+| `directories` | `[]` | Map of namespace prefix to a directory with `*Relations.php` classes, for example `'Acme\\Blog\\Relations\\' => 'src/Relations'`. Relative paths resolve against `base_path()`. |
+| `compiled` | `null` | Path of the compiled metadata file, absolute or relative to `base_path()`. `null` means `bootstrap/cache/relation-paths.php`. |
 
-With no `directories` the package works in **live mode**: relation metadata is built on first use and memoized
-for the lifetime of the process. The compiled file is not read and the optimize hook is not registered.
+With no `directories`, the package runs in **live mode**. It builds relation metadata on first use and memoizes it
+for the lifetime of the process. It doesn't read the compiled file or register the optimize hook.
 
 With `directories` configured, run:
 
@@ -266,29 +266,28 @@ php artisan relation-paths:cache    # compile the metadata file
 php artisan relation-paths:clear    # remove it and reset the process memo
 ```
 
-Both are also hooked into `php artisan optimize` and `php artisan optimize:clear`. Details, failure modes and
-operational notes are in [docs/metadata-cache.md](docs/metadata-cache.md).
+Both commands also run from `php artisan optimize` and `php artisan optimize:clear`. See
+[docs/metadata-cache.md](docs/metadata-cache.md) for details, failure modes and operational notes.
 
-> The compiled file is **not** checked against your code at runtime. After changing a `*Relations` class or a
-> model's relations, rebuild it (`relation-paths:cache`) or delete it (`relation-paths:clear`).
+> The package does **not** check the compiled file against your code at runtime. After you change a `*Relations`
+> class or a model's relations, rebuild the file (`relation-paths:cache`) or delete it (`relation-paths:clear`).
 
 ## Static analysis
 
-The package itself is analysed with PHPStan at level `max` (Larastan 3). In your code, the generic types make
-PHPStan reject:
+The package passes PHPStan at level `max` (Larastan 3). In your code, the generic types make PHPStan reject:
 
-- a path whose root model is incompatible with the segment's source model;
-- a `then()` segment that does not start at the model the path currently ends at;
+- a path whose root model doesn't fit the segment's source model;
+- a `then()` segment that doesn't start at the model the path currently ends at;
 - a `whereHasPath()` / `RelationLoad` path whose root differs from the query's model.
 
-Limitations (see [docs/relation-paths.md](docs/relation-paths.md#static-analysis-limits)):
+The limitations below are explained in [docs/relation-paths.md](docs/relation-paths.md#static-analysis-limits):
 
-- Loading a path rooted at a **parent** class on a **subclass** root is valid and accepted at runtime, but PHPStan
-  from level 7 reports it as a false positive. Workaround: build the path from the subclass root (for example `BackendPost extends Post`), e.g.
-  `RelationPath::from(BackendPost::class, PostRelations::account())`. The opposite direction (a subclass-only
-  segment on a parent root) is rejected by the runtime before SQL.
-- The relation name inside a segment factory is a string: a typo is caught by the runtime check, not by PHPStan.
-- A `whereHas()` callback is typed as `Builder<covariant Model>`; the concrete builder class is not known statically.
+- Loading a path rooted at a **parent** class on a **subclass** root is valid and works at runtime. PHPStan from
+  level 7 reports it as a false positive. To avoid that, build the path from the subclass root, for example
+  `RelationPath::from(BackendPost::class, PostRelations::account())` with `BackendPost extends Post`. The runtime
+  rejects the opposite direction, a subclass-only segment on a parent root, before SQL.
+- The relation name inside a segment factory is a string. The runtime check catches a typo there, not PHPStan.
+- A `whereHas()` callback is typed as `Builder<covariant Model>`, so PHPStan doesn't know the concrete builder class.
 
 ## Documentation
 
@@ -306,8 +305,9 @@ composer analyse   # PHPStan, level max
 composer format    # Pint
 ```
 
-Docker is not required. Tests run on SQLite only; other database engines are not exercised in CI. CI runs the tests on PHP 8.3 and 8.4 against Laravel 11, 12 and 13, with both
-`--prefer-lowest` and stable dependencies, plus a static job (PHPStan and Pint) on PHP 8.3 with Laravel 11.
+You don't need Docker. Tests run on SQLite only, and CI doesn't exercise other database engines. CI runs the tests
+on PHP 8.3 and 8.4 against Laravel 11, 12 and 13, with both `--prefer-lowest` and stable dependencies. A static
+job (PHPStan and Pint) runs on PHP 8.3 with Laravel 11.
 
 ## License
 

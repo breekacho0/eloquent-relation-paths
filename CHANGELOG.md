@@ -12,7 +12,7 @@ First release, extracted from a production Laravel application.
 
 - `RelationSegment<TSource, TRelated>` and `RelationPath<TRoot, TLeaf>`: typed, immutable relation paths built with
   `RelationPath::from(Root::class, $segment)->then($segment)`.
-- Runtime resolver that verifies each segment against the actual model class before SQL
+- Runtime resolver that checks each segment against the actual model class before SQL
   (`InvalidRelationPath`).
 - `RelationLoad` and `RelationLoads::compile()`: eager loads with explicit columns and a pre-SQL check of the keys
   needed for hydration (`MissingRelationKey`, `UnsupportedRelationType`) for `BelongsTo`, `HasOne`, `HasMany` and
@@ -22,7 +22,7 @@ First release, extracted from a production Laravel application.
 - `relation-paths:cache` and `relation-paths:clear` commands, hooked into `optimize` / `optimize:clear` when
   `relation-paths.directories` is configured.
 - Config `relation-paths` (`directories`, `compiled`), publish tag `relation-paths-config`.
-- Requires PHP ^8.3 and Laravel 11.27.1+, 12 or 13; tested on PHP 8.3 and 8.4; PHPStan analysis at level max.
+- Requires PHP ^8.3 and Laravel 11.27.1+, 12 or 13. Tested on PHP 8.3 and 8.4. PHPStan analysis at level max.
 
 ### Notes
 
