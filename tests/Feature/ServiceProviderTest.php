@@ -4,13 +4,58 @@ declare(strict_types=1);
 
 namespace Breekacho0\RelationPaths\Tests\Feature;
 
+use Breekacho0\RelationPaths\RelationMeta;
 use Breekacho0\RelationPaths\RelationMetaCache;
 use Breekacho0\RelationPaths\RelationPathsServiceProvider;
+use Breekacho0\RelationPaths\Tests\Fixtures\KeyAccount;
+use Breekacho0\RelationPaths\Tests\Fixtures\KeyComment;
+use Breekacho0\RelationPaths\Tests\Fixtures\KeyPost;
 use Breekacho0\RelationPaths\Tests\TestCase;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Foundation\Application;
 use Illuminate\Support\ServiceProvider;
 
 final class ServiceProviderTest extends TestCase
 {
+    private string $bootstrapDir;
+
+    /**
+     * @param  Application  $app
+     */
+    protected function defineEnvironment($app): void
+    {
+        $this->bootstrapDir = sys_get_temp_dir().'/relation-paths-'.bin2hex(random_bytes(6));
+        mkdir($this->bootstrapDir.'/cache', 0777, true);
+        $app->useBootstrapPath($this->bootstrapDir);
+    }
+
+    protected function tearDown(): void
+    {
+        $file = $this->bootstrapDir.'/cache/relation-paths.php';
+        if (is_file($file)) {
+            unlink($file);
+        }
+        rmdir($this->bootstrapDir.'/cache');
+        rmdir($this->bootstrapDir);
+        RelationMetaCache::shared()->useCompiledPath(null);
+
+        parent::tearDown();
+    }
+
+    public function test_compiled_file_is_not_read_when_no_directories_are_configured(): void
+    {
+        self::assertNull(RelationMetaCache::shared()->compiledPath());
+
+        $file = RelationPathsServiceProvider::compiledPath($this->app);
+        $row = ['type' => BelongsTo::class, 'related' => KeyComment::class, 'parentKey' => 'account_id', 'childKey' => 'id', 'columns' => null];
+        file_put_contents($file, RelationMetaCache::export([KeyPost::class.'::account' => RelationMeta::fromArray($row)], str_repeat('0', 40)));
+
+        $live = RelationMeta::fromArray(['type' => BelongsTo::class, 'related' => KeyAccount::class, 'parentKey' => 'account_id', 'childKey' => 'id', 'columns' => null]);
+        $meta = RelationMetaCache::shared()->get(KeyPost::class, 'account', static fn (): RelationMeta => $live);
+
+        self::assertSame($live, $meta);
+    }
+
     public function test_config_is_merged_with_empty_directories(): void
     {
         self::assertSame([], config('relation-paths.directories'));
@@ -19,7 +64,6 @@ final class ServiceProviderTest extends TestCase
     public function test_compiled_path_defaults_to_bootstrap_cache_and_can_be_overridden(): void
     {
         self::assertSame($this->app->bootstrapPath('cache/relation-paths.php'), RelationPathsServiceProvider::compiledPath($this->app));
-        self::assertSame(RelationPathsServiceProvider::compiledPath($this->app), RelationMetaCache::shared()->compiledPath());
 
         config(['relation-paths.compiled' => '/custom/relations.php']);
         self::assertSame('/custom/relations.php', RelationPathsServiceProvider::compiledPath($this->app));

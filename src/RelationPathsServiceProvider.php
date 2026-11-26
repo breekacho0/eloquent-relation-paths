@@ -27,7 +27,10 @@ final class RelationPathsServiceProvider extends ServiceProvider
     {
         $this->mergeConfigFrom(__DIR__.'/../config/relation-paths.php', 'relation-paths');
 
-        RelationMetaCache::shared()->useCompiledPath(self::compiledPath($this->app));
+        // No directories means live mode: a leftover compiled file must not be read.
+        if (self::configuredDirectories($this->app) !== []) {
+            RelationMetaCache::shared()->useCompiledPath(self::compiledPath($this->app));
+        }
     }
 
     public function boot(): void
@@ -40,14 +43,22 @@ final class RelationPathsServiceProvider extends ServiceProvider
             ], 'relation-paths-config');
         }
 
-        $directories = $this->app->make('config')->get('relation-paths.directories');
-
-        if (is_array($directories) && $directories !== []) {
+        if (self::configuredDirectories($this->app) !== []) {
             $this->optimizes(
                 optimize: 'relation-paths:cache',
                 clear: 'relation-paths:clear',
                 key: 'relation-paths',
             );
         }
+    }
+
+    /**
+     * @return array<array-key, mixed>
+     */
+    private static function configuredDirectories(Application $app): array
+    {
+        $directories = $app->make('config')->get('relation-paths.directories');
+
+        return is_array($directories) ? $directories : [];
     }
 }

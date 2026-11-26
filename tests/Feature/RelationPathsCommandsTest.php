@@ -30,11 +30,25 @@ final class RelationPathsCommandsTest extends TestCase
 
     private string $bootstrapDir;
 
+    private ?string $registeredCompiledPath;
+
     /** @var array<string, string> */
     private array $optimizeCommands;
 
     /** @var array<string, string> */
     private array $optimizeClearCommands;
+
+    /**
+     * Runs before providers register, which read the directories in register().
+     *
+     * @param  Application  $app
+     */
+    protected function resolveApplicationConfiguration($app): void
+    {
+        parent::resolveApplicationConfiguration($app);
+
+        $app['config']->set('relation-paths.directories', [self::NAMESPACE => 'tests/Fixtures/Compiled']);
+    }
 
     /**
      * @param  Application  $app
@@ -48,10 +62,12 @@ final class RelationPathsCommandsTest extends TestCase
 
     protected function setUp(): void
     {
-        parent::setUp();
-
         $this->optimizeCommands = ServiceProvider::$optimizeCommands;
         $this->optimizeClearCommands = ServiceProvider::$optimizeClearCommands;
+
+        parent::setUp();
+
+        $this->registeredCompiledPath = RelationMetaCache::shared()->compiledPath();
 
         $this->bootstrapDir = sys_get_temp_dir().'/relation-paths-'.bin2hex(random_bytes(6));
         mkdir($this->bootstrapDir.'/cache', 0777, true);
@@ -188,6 +204,12 @@ final class RelationPathsCommandsTest extends TestCase
         self::assertSame('<?php return [];', file_get_contents($file), 'A failed build writes nothing.');
     }
 
+    public function test_compiled_path_is_wired_when_directories_are_configured(): void
+    {
+        self::assertNotNull($this->registeredCompiledPath);
+        self::assertStringEndsWith('/cache/relation-paths.php', $this->registeredCompiledPath);
+    }
+
     public function test_cache_command_fails_when_no_directories_configured(): void
     {
         $this->app['config']->set('relation-paths.directories', []);
@@ -211,7 +233,7 @@ final class RelationPathsCommandsTest extends TestCase
         self::assertFileDoesNotExist($file);
     }
 
-    public function test_stale_compiled_file_is_ignored(): void
+    public function test_relation_missing_from_compiled_file_resolves_live(): void
     {
         $file = RelationPathsServiceProvider::compiledPath($this->app);
         file_put_contents($file, RelationMetaCache::export([], str_repeat('0', 40)));
