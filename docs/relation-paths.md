@@ -67,7 +67,7 @@ Segments, paths and loads share two interfaces. `RelationPathLike<TRoot, TLeaf>`
 
 ### What the runtime checks
 
-`then()` resolves the segment through `RelationResolver::shared()`. They throw `InvalidRelationPath`
+`then()` resolves the segment through `RelationResolver::shared()`. It throws `InvalidRelationPath`
 unless all of these hold:
 
 1. The actual model class is the segment's declared source or a subclass of it.
@@ -206,6 +206,9 @@ can't catch everything:
   SQL, for example when the root is only known as `Model`.
 - PHPStan infers a root given as `class-string<Model>` or `Model::class` as `Model`. An abstract class fails with
   a PHP `Error` on instantiation, before SQL but not as `InvalidRelationPath`.
+- `RelationPaths::loadModel()` infers its root from the model and the loads together. One call with arguments of
+  different roots, a parent root and a subclass-only root, is a false positive. Wrap every argument in
+  `RelationLoad::of()` in that call. Don't split it: a second call rereads the relations the calls share.
 - The relation name in a factory is a string. The resolver catches a typo there, not PHPStan.
 - The `whereHas()` callback is typed `Builder<covariant Model>`.
 
