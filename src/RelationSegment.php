@@ -10,8 +10,10 @@ use Illuminate\Database\Eloquent\Model;
  * @template-contravariant TSource of Model
  *
  * @template-covariant TRelated of Model
+ *
+ * @implements RelationPathLike<TSource, TRelated>
  */
-final readonly class RelationSegment
+final readonly class RelationSegment implements RelationPathLike
 {
     /**
      * @param  class-string<TSource>  $source
@@ -42,5 +44,45 @@ final readonly class RelationSegment
     public function related(): string
     {
         return $this->related;
+    }
+
+    /**
+     * @return class-string<Model>
+     */
+    public function rootModel(): string
+    {
+        return $this->source;
+    }
+
+    /**
+     * @return non-empty-list<RelationSegment<never, Model>>
+     */
+    public function segments(): array
+    {
+        return [$this];
+    }
+
+    public function toString(): string
+    {
+        return $this->name;
+    }
+
+    /**
+     * @template TNext of Model
+     *
+     * @param  RelationSegment<TRelated, TNext>  $next
+     * @return RelationPath<TSource, TNext>
+     */
+    public function then(RelationSegment $next): RelationPath
+    {
+        return RelationPath::fromSegment($this)->then($next);
+    }
+
+    /**
+     * @return RelationLoad<TSource>
+     */
+    public function toLoad(): RelationLoad
+    {
+        return RelationLoad::of($this);
     }
 }

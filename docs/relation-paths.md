@@ -42,7 +42,7 @@ final class BackendPostRelations
 
 ## Paths
 
-`RelationPath<TRoot, TLeaf>` is immutable, and both parameters are covariant.
+`RelationPath<TRoot, TLeaf>` is immutable. `TRoot` is contravariant and `TLeaf` is covariant.
 
 ```php
 $path = RelationPath::from(Post::class, PostRelations::account())   // RelationPath<Post, Account>
@@ -159,11 +159,9 @@ All three exceptions extend `InvalidArgumentException`.
 PHPStan (with Larastan 3) checks the generic arguments, so it rejects a wrong root or a wrong next segment. It
 can't catch everything:
 
-- PHPStan treats a base class and subclass pair as "maybe" and lets it through. Before SQL, the runtime rejects a
-  subclass segment at a parent root, a subclass path at a parent root in `compile()`, and similar cases. Loading
-  a path rooted at a parent class at a subclass root is valid and works at runtime, but PHPStan from level 7
-  reports a false positive because of the "maybe" types. Build the path from the subclass root instead:
-  `RelationPath::from(BackendPost::class, PostRelations::account())`.
+- `TRoot` is contravariant, so a path rooted at a parent class applies to its subclasses, and PHPStan accepts it.
+  PHPStan rejects the opposite direction. The runtime also rejects a subclass-only segment at a parent root before
+  SQL, for example when the root is only known as `Model`.
 - A hand-written `@var` that narrows `RelationPath<Parent, X>` to `RelationPath<Child, X>` passes both PHPStan and
   the runtime root check. The guarantee comes from `from()`.
 - PHPStan infers a root given as `class-string<Model>` or `Model::class` as `Model`. An abstract class fails with

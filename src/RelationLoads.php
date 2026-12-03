@@ -35,12 +35,29 @@ final readonly class RelationLoads
     }
 
     /**
+     * @deprecated Use RelationPaths::with()
+     *
      * @param  Builder<TRoot>  $query
-     * @param  RelationLoad<TRoot>  ...$loads
+     * @param  RelationLoadable<TRoot>  ...$loads
      * @return array<string, Closure(Relation<*, *, *>): mixed>
      */
-    public function compile(Builder $query, RelationLoad ...$loads): array
+    public function compile(Builder $query, RelationLoadable ...$loads): array
     {
+        return $this->compileColumns(ColumnList::names($query->getQuery()->columns ?? []), ...$loads);
+    }
+
+    /**
+     * The compile core, without a query. `null` means all root columns (`select *`): only the key
+     * on the root side is not checked. `[]` means no root columns are known: a segment needs a root key that is not there.
+     *
+     * @param  list<string>|null  $rootColumns  Normalized root column names
+     * @param  RelationLoadable<TRoot>  ...$loads
+     * @return array<string, Closure(Relation<*, *, *>): mixed>
+     */
+    public function compileColumns(?array $rootColumns, RelationLoadable ...$loads): array
+    {
+        $loads = array_map(static fn (RelationLoadable $load): RelationLoad => $load->toLoad(), array_values($loads));
+
         $explicitNamesByPath = [];
         foreach ($loads as $load) {
             $path = $load->path();
@@ -52,12 +69,11 @@ final readonly class RelationLoads
             $explicitNamesByPath[$path->toString()] = $columns === [] ? false : ColumnList::names($columns);
         }
 
-        $rootNames = ColumnList::names($query->getQuery()->columns ?? []);
         $map = [];
 
         foreach ($loads as $load) {
             $path = $load->path()->toString();
-            $this->validate($load->path(), $rootNames, $explicitNamesByPath);
+            $this->validate($load->path(), $rootColumns, $explicitNamesByPath);
 
             $columns = $load->selectedColumns();
             $map[$path] = $columns === []
@@ -87,11 +103,11 @@ final readonly class RelationLoads
     }
 
     /**
-     * @param  RelationPath<Model, Model>  $path
+     * @param  RelationPathLike<never, Model>  $path
      * @param  list<string>|null  $rootNames
      * @param  array<string, list<string>|null|false>  $explicitNamesByPath  false means there are no explicit columns
      */
-    private function validate(RelationPath $path, ?array $rootNames, array $explicitNamesByPath): void
+    private function validate(RelationPathLike $path, ?array $rootNames, array $explicitNamesByPath): void
     {
         $resolver = RelationResolver::shared();
         $pathString = $path->toString();

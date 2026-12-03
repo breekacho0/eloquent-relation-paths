@@ -7,23 +7,25 @@ namespace Breekacho0\RelationPaths;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * @template-covariant TRoot of Model
+ * @template-contravariant TRoot of Model
+ *
+ * @implements RelationLoadable<TRoot>
  */
-final readonly class RelationLoad
+final readonly class RelationLoad implements RelationLoadable
 {
     /**
-     * @param  RelationPath<TRoot, Model>  $path
+     * @param  RelationPathLike<TRoot, Model>  $path
      * @param  list<string>  $columns
      */
-    private function __construct(private RelationPath $path, private array $columns) {}
+    private function __construct(private RelationPathLike $path, private array $columns) {}
 
     /**
      * @template TLoadRoot of Model
      *
-     * @param  RelationPath<TLoadRoot, Model>  $path
+     * @param  RelationPathLike<TLoadRoot, Model>  $path
      * @return RelationLoad<TLoadRoot>
      */
-    public static function of(RelationPath $path): self
+    public static function of(RelationPathLike $path): self
     {
         return new self($path, []);
     }
@@ -39,9 +41,9 @@ final readonly class RelationLoad
     }
 
     /**
-     * @return RelationPath<TRoot, Model>
+     * @return RelationPathLike<TRoot, Model>
      */
-    public function path(): RelationPath
+    public function path(): RelationPathLike
     {
         return $this->path;
     }
@@ -52,5 +54,13 @@ final readonly class RelationLoad
     public function selectedColumns(): array
     {
         return $this->columns;
+    }
+
+    /**
+     * @return RelationLoad<TRoot>
+     */
+    public function toLoad(): self
+    {
+        return $this;
     }
 }

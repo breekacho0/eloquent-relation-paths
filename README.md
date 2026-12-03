@@ -22,8 +22,9 @@ between layers, store them in constants and let PHPStan check them like any othe
 package checks every segment against the real model before it builds any SQL.
 
 - PHPStan rejects a path with the wrong root model, or a segment that doesn't start where the previous one ended.
-- `whereHasPath()` and `RelationLoads::compile()` check the path against the real relations before SQL.
-- `RelationLoad` describes an eager load with optional columns. `RelationLoads::compile()` checks that the keys needed to hydrate it are selected.
+- `RelationPaths` is the one entry point. It loads, filters and checks paths against the real relations before SQL.
+- A segment is also a path with one step, so you can pass it where a path is expected.
+- `RelationLoad` describes an eager load with optional columns. `RelationPaths` checks that the keys needed to hydrate it are selected.
 - The package caches relation metadata per process. You can also compile it into a file for production.
 
 The package was extracted from a production Laravel application. `breekacho0/eloquent-repository` builds on this package.
@@ -49,7 +50,7 @@ GitHub API rate-limits anonymous requests.
 ```
 
 ```bash
-composer require breekacho0/eloquent-relation-paths:^0.1
+composer require breekacho0/eloquent-relation-paths:^0.2
 ```
 
 ## Quick start
@@ -130,33 +131,43 @@ the model: the method must exist, be public, return a `Relation` and return the 
 
 ### 2. Build paths
 
-You pass the root model explicitly. `then()` continues from the leaf of the path:
+A segment is already a path with one step. Call `then()` to continue from its leaf:
 
 ```php
-use Breekacho0\RelationPaths\RelationPath;
-
-$comments = RelationPath::from(Post::class, PostRelations::comments());   // RelationPath<Post, Comment>
-$posts = RelationPath::from(Post::class, PostRelations::account())
-    ->then(AccountRelations::posts());                                    // RelationPath<Post, Post>
+$comments = PostRelations::comments();                           // RelationSegment<Post, Comment>
+$posts = PostRelations::account()->then(AccountRelations::posts()); // RelationPath<Post, Post>
 
 $posts->toString(); // "account.posts"
 ```
 
-`from()` and `then()` resolve the segment immediately. They throw `InvalidRelationPath` if it doesn't match the model.
+The root of a path is the source of its first segment. `then()` resolves the next segment immediately and throws
+`InvalidRelationPath` if it doesn't match the model.
 
 ```php
-RelationPath::from(Account::class, PostRelations::comments());
-// PHPStan: Parameter #2 $first of static method RelationPath::from() expects never,
-// RelationSegment<Post, Comment> given. (The segment's source, Post, doesn't fit the root, Account;
-// "expects never" is how the conditional parameter type reports that.)
-
-RelationPath::from(Post::class, PostRelations::account())->then(PostRelations::comments());
+PostRelations::account()->then(PostRelations::comments());
 // PHPStan: the next segment must start at Account (the leaf of the path), not Post
 ```
 
+`RelationPath::from(Post::class, $segment)` still works but is deprecated. Use the segment itself.
+
 ### 3. Filter by a path
 
-Add the `QueriesRelationPaths` trait to the model's custom query builder:
+`RelationPaths` filters any Eloquent builder by a path. It checks the path before it calls Laravel:
+
+```php
+use Breekacho0\RelationPaths\RelationPaths;
+
+RelationPaths::whereHas(Post::query(), PostRelations::comments(), fn (Builder $comments) => $comments->where('status', 'approved'));
+// same SQL and bindings as whereHas('comments', ...)
+
+RelationPaths::orWhereHas($query, $path);
+RelationPaths::whereDoesntHave($query, $path);
+RelationPaths::has($query, $path, '>=', 2);
+```
+
+A path rooted at another model fails PHPStan, and throws `InvalidRelationPath` at runtime before any SQL.
+
+If you prefer a method on the builder, add the `QueriesRelationPaths` trait to the model's custom query builder:
 
 ```php
 use Breekacho0\RelationPaths\Concerns\QueriesRelationPaths;
@@ -189,9 +200,7 @@ public function newEloquentBuilder($query): PostQuery
 ```
 
 ```php
-$path = RelationPath::from(Post::class, PostRelations::comments());
-
-Post::query()->whereHasPath($path, fn (Builder $comments) => $comments->where('status', 'approved'));
+Post::query()->whereHasPath(PostRelations::comments(), fn (Builder $comments) => $comments->where('status', 'approved'));
 // same SQL and bindings as whereHas('comments', ...)
 ```
 
@@ -201,30 +210,46 @@ without touching the database.
 
 ### 4. Load a path with explicit columns
 
-`RelationLoad` describes one eager load, optionally with a column list. `RelationLoads::compile()` turns loads
-into the map that `with()` accepts:
+`RelationLoad` describes one eager load, optionally with a column list. Pass segments, paths and loads to
+`RelationPaths::with()` in any mix:
 
 ```php
 use Breekacho0\RelationPaths\RelationLoad;
-use Breekacho0\RelationPaths\RelationLoads;
 
-$query = Post::query()->select('id', 'account_id');
-
-$with = RelationLoads::forModel(Post::class)->compile(
-    $query,
-    RelationLoad::of(RelationPath::from(Post::class, PostRelations::account()))->columns('id', 'name'),
-    RelationLoad::of(RelationPath::from(Post::class, PostRelations::account())->then(AccountRelations::posts()))
-        ->columns('id', 'account_id', 'title'),
-);
-
-$post = $query->with($with)->first();
+$post = RelationPaths::with(
+    Post::query()->select('id', 'account_id'),
+    RelationLoad::of(PostRelations::account())->columns('id', 'name'),
+    RelationLoad::of(PostRelations::account()->then(AccountRelations::posts()))->columns('id', 'account_id', 'title'),
+    PostRelations::comments(),
+)->first();
 ```
 
-Before SQL, `compile()` checks that each path belongs to the root model. It also checks that the selected columns
+Before SQL, `with()` checks that each path belongs to the query's model. It also checks that the selected columns
 contain the keys needed to hydrate every segment. The selected columns come from the root `select`, the explicit
 `columns()` of each load or the relation's own `select`. A missing key throws `MissingRelationKey` instead of
 silently returning an empty relation. `columns()` with no arguments means "no explicit restriction". The
 relation's own `select` then applies, if it has one.
+
+### 5. Load onto models you already have
+
+`load()` and `loadMissing()` take a collection. `loadModel()` and `loadModelMissing()` take one model. The root
+comes from the models, so you don't name it:
+
+```php
+RelationPaths::load($posts, PostRelations::account(), PostRelations::comments());
+RelationPaths::loadMissing($posts, PostRelations::account()->then(AccountRelations::posts()));
+```
+
+- Each model is checked by its own class, connection and loaded attributes. Models with different columns are
+  grouped, and every group is checked before the first query runs. If a check fails, the collection is untouched.
+- `loadMissing()` loads only what is absent. If `account` is already loaded, `account.posts` loads just `posts`
+  and keeps the same `account` objects. The order of the arguments doesn't matter.
+- Each call returns the collection or model you passed in.
+
+### Upgrading from 0.1
+
+The old entry points still work and are marked `@deprecated`: `RelationPath::from()` and
+`RelationLoads::forModel()->compile()`. Replace them with a segment (or `->then()`) and `RelationPaths::with()`.
 
 ## Supported relation types
 
@@ -279,14 +304,15 @@ The package passes PHPStan at level `max` (Larastan 3). In your code, the generi
 
 - a path whose root model doesn't fit the segment's source model;
 - a `then()` segment that doesn't start at the model the path currently ends at;
-- a `whereHasPath()` / `RelationLoad` path whose root differs from the query's model.
+- a `RelationPaths` call with a path whose root differs from the model of the query or the collection.
 
 The limitations below are explained in [docs/relation-paths.md](docs/relation-paths.md#static-analysis-limits):
 
-- Loading a path rooted at a **parent** class on a **subclass** root is valid and works at runtime. PHPStan from
-  level 7 reports it as a false positive. To avoid that, build the path from the subclass root, for example
-  `RelationPath::from(BackendPost::class, PostRelations::account())` with `BackendPost extends Post`. The runtime
-  rejects the opposite direction, a subclass-only segment on a parent root, before SQL.
+- `TRoot` is contravariant. A path rooted at `Post` is accepted for `Post` and for every subclass, such as
+  `BackendPost`. PHPStan rejects the opposite direction, a subclass-only segment on a parent query, and the runtime
+  rejects it before SQL.
+- `RelationPaths::loadModel()` infers its root from the model and the loads together. A single call that mixes a
+  parent load with a subclass-only load can be a false positive. Split it into two calls.
 - The relation name inside a segment factory is a string. The runtime check catches a typo there, not PHPStan.
 - A `whereHas()` callback is typed as `Builder<covariant Model>`, so PHPStan doesn't know the concrete builder class.
 
@@ -303,11 +329,12 @@ The limitations below are explained in [docs/relation-paths.md](docs/relation-pa
 composer install
 composer test      # PHPUnit; database tests use in-memory SQLite
 composer analyse   # PHPStan, level max
+vendor/bin/phpstan analyse -c phpstan-failures.neon.dist   # checks that wrong usages still fail
 composer format    # Pint
 ```
 
 You don't need Docker. Tests run on SQLite only, and CI doesn't exercise other database engines. CI runs the tests
-on PHP 8.3 and 8.4 against Laravel 11, 12 and 13, with both `--prefer-lowest` and stable dependencies. A static
+on PHP 8.3, 8.4 and 8.5 against Laravel 11, 12 and 13, with both `--prefer-lowest` and stable dependencies. A static
 job (PHPStan and Pint) runs on PHP 8.3 with Laravel 11.
 
 ## License

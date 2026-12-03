@@ -32,5 +32,8 @@ jobs:
       - name: PHPStan
         run: composer analyse
 
+      - name: PHPStan expected failures
+        run: vendor/bin/phpstan analyse -c phpstan-failures.neon.dist --no-progress
+
       - name: Pint
         run: vendor/bin/pint --test

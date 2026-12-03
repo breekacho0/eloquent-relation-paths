@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Breekacho0\RelationPaths\Concerns;
 
-use Breekacho0\RelationPaths\RelationPath;
+use Breekacho0\RelationPaths\RelationPathLike;
 use Breekacho0\RelationPaths\RelationResolver;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
@@ -18,10 +18,10 @@ use Illuminate\Database\Eloquent\Model;
 trait QueriesRelationPaths
 {
     /**
-     * @param  RelationPath<TModel, Model>  $path
+     * @param  RelationPathLike<TModel, Model>  $path
      * @param  (Closure(Builder<covariant Model>): mixed)|null  $callback
      */
-    public function whereHasPath(RelationPath $path, ?Closure $callback = null): static
+    public function whereHasPath(RelationPathLike $path, ?Closure $callback = null): static
     {
         RelationResolver::shared()->assertPathApplies($this->getModel()::class, $path);
 

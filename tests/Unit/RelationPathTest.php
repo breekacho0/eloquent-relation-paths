@@ -17,6 +17,7 @@ use Breekacho0\RelationPaths\Tests\Fixtures\KeyPost;
 use Breekacho0\RelationPaths\Tests\Fixtures\KeyPostRelations;
 use Breekacho0\RelationPaths\Tests\Fixtures\NoSqlModelConnection;
 use Breekacho0\RelationPaths\Tests\Fixtures\WrongRelatedRelations;
+use Illuminate\Database\Eloquent\Model;
 use PHPUnit\Framework\TestCase;
 
 final class RelationPathTest extends TestCase
@@ -33,6 +34,22 @@ final class RelationPathTest extends TestCase
                 static fn (RelationSegment $segment): string => $segment->name(),
                 $path->segments(),
             ));
+        } finally {
+            $restoreResolver();
+        }
+    }
+
+    public function test_segment_then_builds_same_path_as_from(): void
+    {
+        $restoreResolver = NoSqlModelConnection::install();
+        try {
+            $path = KeyPostRelations::account()->then(KeyAccountRelations::posts());
+            $viaFrom = RelationPath::from(KeyPost::class, KeyPostRelations::account())->then(KeyAccountRelations::posts());
+
+            self::assertSame('account.posts', $path->toString());
+            self::assertSame($viaFrom->toString(), $path->toString());
+            self::assertSame($viaFrom->rootModel(), $path->rootModel());
+            self::assertEquals($viaFrom->segments(), $path->segments());
         } finally {
             $restoreResolver();
         }
@@ -162,7 +179,7 @@ final class RelationPathTest extends TestCase
 
     /**
      * @param  RelationSegment<BackendKeyPost, KeyAccount>  $segment
-     * @return class-string<BackendKeyPost>
+     * @return class-string<Model>
      */
     private static function backendRoot(RelationSegment $segment): string
     {

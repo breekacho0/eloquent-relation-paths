@@ -4,6 +4,38 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] - Unreleased
+
+A segment is now a path, and `RelationPaths` is the one entry point for loads and filters.
+
+### Added
+
+- `RelationPaths` with `with()`, `whereHas()`, `orWhereHas()`, `whereDoesntHave()`, `has()`, `load()`,
+  `loadModel()`, `loadMissing()` and `loadModelMissing()`.
+- `RelationPathLike<TRoot, TLeaf>` and `RelationLoadable<TRoot>`. A segment, a path and a load implement them,
+  so you can pass any of them to `RelationPaths`.
+- `RelationSegment::then()`: a segment is a path with one step, so `PostRelations::account()->then(...)` needs
+  no `RelationPath::from()`.
+- `RelationLoads::compileColumns()`: compile loads without a query. `null` means all root columns, `[]` means
+  none are known.
+- `load()` and `loadMissing()` check each model by its own class, connection and attributes. All checks run before
+  the first query.
+- A type-failure suite, `phpstan-failures.neon.dist`, which proves that wrong paths still fail PHPStan.
+- PHP 8.5 in the CI matrix.
+
+### Changed
+
+- `RelationPath` and `RelationLoad` have a contravariant `TRoot`. A path rooted at `Post` is accepted for `Post`
+  and its subclasses. `RelationPath::rootModel()` returns `class-string<Model>`.
+- `RelationResolver::assertRoot()` and `assertPathApplies()` accept `RelationPathLike`.
+- `QueriesRelationPaths::whereHasPath()` accepts any `RelationPathLike`, so you can pass a segment.
+- `RelationLoads::compile()` accepts any `RelationLoadable`.
+
+### Deprecated
+
+- `RelationPath::from()`: use a segment and `then()`.
+- `RelationLoads::compile()`: use `RelationPaths::with()` or `compileColumns()`.
+
 ## [0.1.0] - 2026-11-26
 
 First release, extracted from a production Laravel application.
@@ -34,4 +66,5 @@ First release, extracted from a production Laravel application.
 
 - No changes are needed for Laravel 12 or 13.
 
+[0.2.0]: https://github.com/breekacho0/eloquent-relation-paths/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/breekacho0/eloquent-relation-paths/releases/tag/v0.1.0

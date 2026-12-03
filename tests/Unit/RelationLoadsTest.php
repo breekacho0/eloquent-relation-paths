@@ -282,7 +282,7 @@ final class RelationLoadsTest extends TestCase
             $this->expectException(InvalidRelationPath::class);
             $this->expectExceptionMessage('is rooted at '.BackendKeyPost::class);
 
-            RelationLoads::forModel(KeyPost::class)->compile(KeyPost::query(), RelationLoad::of($path));
+            RelationLoads::forModel(KeyPost::class)->compile(KeyPost::query(), RelationLoad::of($path)); // @phpstan-ignore argument.type (intentional: a subclass-root path at a parent root)
         });
     }
 
@@ -291,11 +291,60 @@ final class RelationLoadsTest extends TestCase
         $this->withoutSql(function (): void {
             $map = RelationLoads::forModel(BackendKeyPost::class)->compile(
                 BackendKeyPost::query()->select('id', 'account_id'),
-                RelationLoad::of(RelationPath::from(KeyPost::class, KeyPostRelations::account()))->columns('id'), // @phpstan-ignore argument.type (intentional: a parent-root path at a subclass root)
+                RelationLoad::of(RelationPath::from(KeyPost::class, KeyPostRelations::account()))->columns('id'),
             );
 
             self::assertSame(['account'], array_keys($map));
         });
+    }
+
+    public function test_compile_columns_matches_compile_for_same_select(): void
+    {
+        $this->withoutSql(function (): void {
+            $load = RelationLoad::of(RelationPath::from(KeyPost::class, KeyPostRelations::account()))->columns('id', 'name');
+
+            $viaQuery = $this->compile(KeyPost::query()->select(['id', 'account_id']), $load);
+            $viaColumns = RelationLoads::forModel(KeyPost::class)->compileColumns(['id', 'account_id'], $load);
+
+            self::assertSame(array_keys($viaQuery), array_keys($viaColumns));
+            self::assertSame(
+                $this->selectedColumns($viaQuery['account']),
+                $this->selectedColumns($viaColumns['account']),
+            );
+            self::assertSame(['id', 'name'], $this->selectedColumns($viaColumns['account']));
+        });
+    }
+
+    public function test_compile_columns_null_skips_only_root_key_check(): void
+    {
+        $this->withoutSql(function (): void {
+            $path = RelationPath::from(KeyPost::class, KeyPostRelations::account());
+            $loads = RelationLoads::forModel(KeyPost::class);
+
+            self::assertSame(['account'], array_keys($loads->compileColumns(null, RelationLoad::of($path))));
+            $this->assertMissing('account', 'id', fn () => $loads->compileColumns(null, RelationLoad::of($path)->columns('name')));
+        });
+    }
+
+    public function test_compile_columns_empty_list_means_no_columns(): void
+    {
+        $this->withoutSql(function (): void {
+            $path = RelationPath::from(KeyPost::class, KeyPostRelations::account());
+
+            $this->assertMissing('account', 'account_id', fn () => RelationLoads::forModel(KeyPost::class)->compileColumns([], RelationLoad::of($path)));
+        });
+    }
+
+    /**
+     * @param  Closure(Relation<*, *, *>): mixed  $constraint
+     * @return list<mixed>
+     */
+    private function selectedColumns(Closure $constraint): array
+    {
+        $relation = (new KeyPost)->account();
+        $constraint($relation);
+
+        return array_values($relation->getQuery()->getQuery()->columns ?? []);
     }
 
     /**

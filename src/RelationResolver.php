@@ -41,9 +41,9 @@ final readonly class RelationResolver
 
     /**
      * @param  class-string<Model>  $rootClass
-     * @param  RelationPath<Model, Model>  $path
+     * @param  RelationPathLike<never, Model>  $path
      */
-    public function assertRoot(string $rootClass, RelationPath $path): void
+    public function assertRoot(string $rootClass, RelationPathLike $path): void
     {
         if (! is_a($rootClass, $path->rootModel(), true)) {
             throw InvalidRelationPath::incompatibleRoot($path->toString(), $path->rootModel(), $rootClass);
@@ -54,9 +54,9 @@ final readonly class RelationResolver
      * Checks the root and walks all segments starting from the actual root class.
      *
      * @param  class-string<Model>  $rootClass
-     * @param  RelationPath<Model, Model>  $path
+     * @param  RelationPathLike<never, Model>  $path
      */
-    public function assertPathApplies(string $rootClass, RelationPath $path): void
+    public function assertPathApplies(string $rootClass, RelationPathLike $path): void
     {
         $this->assertRoot($rootClass, $path);
 

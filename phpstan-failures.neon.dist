@@ -1,0 +1,9 @@
+# Expected-failure type checks. Each line in tests/TypeFailures carries an ignore that must match an error,
+# so a clean run means every expected error fires.
+includes:
+    - vendor/larastan/larastan/extension.neon
+
+parameters:
+    level: max
+    paths:
+        - tests/TypeFailures
