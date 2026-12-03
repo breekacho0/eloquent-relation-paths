@@ -9,12 +9,17 @@ projection, writes) belong there, not here.
 - Describe each relation with a `RelationSegment<TSource, TRelated>` factory: one public static, parameterless
   method per relation, in a class named `*Relations`. Where a path fits, don't pass relation names as string
   literals.
-- Build paths with `RelationPath::from(Root::class, $segment)->then($next)`. The root is always explicit.
-- In a custom Eloquent builder, filter with `whereHasPath()` (trait `QueriesRelationPaths`), not `whereHas('name')`.
-- Pass `RelationPath` values, or `list<RelationPath<Root, Model>>`, between layers unchanged. Don't rebuild them
-  from strings.
-- Restrict columns with `RelationLoad::of($path)->columns(...)` and `RelationLoads::forModel(Root::class)->compile(...)`.
-  The package never adds columns for you, so select the hydration keys explicitly.
+- A segment is a path with one step. Build longer paths with `$segment->then($next)`. The root is the source of the
+  first segment.
+- Load and filter through `RelationPaths`: `with()`, `whereHas()`, `orWhereHas()`, `whereDoesntHave()`, `has()`,
+  `load()`, `loadModel()`, `loadMissing()` and `loadModelMissing()`. In a custom Eloquent builder you can also use
+  `whereHasPath()` (trait `QueriesRelationPaths`). Don't use `whereHas('name')` with a string.
+- Pass segments, paths and loads (`RelationPathLike`, `RelationLoadable`) between layers unchanged. Don't rebuild
+  them from strings.
+- Restrict columns with `RelationLoad::of($path)->columns(...)`. The package never adds columns for you, so select
+  the hydration keys explicitly. To hand a `with()` map to code that runs the query, use
+  `RelationLoads::forModel(Root::class)->compileColumns($rootColumns, ...$loads)`.
+- `RelationPath::from()` and `RelationLoads::compile()` are deprecated. Don't use them in new code.
 - A subclass's `*Relations` class declares only the relations the subclass overrides.
 - `MorphTo` is unsupported. Key checks run whenever a root `select`, `columns()` or a relation `select` restricts
   columns. They support only `BelongsTo`, `HasOne`, `HasMany` and `BelongsToMany`. Other types throw
@@ -31,26 +36,30 @@ projection, writes) belong there, not here.
 composer test      # PHPUnit; database tests use in-memory SQLite
 composer analyse   # PHPStan level max
 composer format    # Pint
+vendor/bin/phpstan analyse -c phpstan-failures.neon.dist   # expected type failures; must report no errors
 ```
 
-Run all three before you finish. CI runs the tests on PHP 8.3/8.4 with Laravel 11/12/13 (lowest and stable), and
-PHPStan + Pint on PHP 8.3 with Laravel 11. You don't need Docker.
+Run all four before you finish. CI runs the tests on PHP 8.3, 8.4 and 8.5 with Laravel 11/12/13 (lowest and
+stable), and PHPStan, the failures check and Pint on PHP 8.3 with Laravel 11.
 
 Layout:
 
-- `src/RelationSegment.php`, `src/RelationPath.php`: the typed values.
+- `src/RelationSegment.php`, `src/RelationPath.php`, `src/RelationPathLike.php`: the typed values.
+- `src/RelationPaths.php`: the public entry point. `src/RelationLoadable.php`, `src/RelationLoadNode.php`:
+  what it accepts and its `loadMissing()` prefix tree.
 - `src/RelationResolver.php`: runtime verification. `src/RelationMeta.php` and `src/RelationMetaCache.php`:
   metadata and its memo/compiled file. `src/RelationMetaCompiler.php`: discovery and compilation.
 - `src/RelationLoad.php`, `src/RelationLoads.php`, `src/Support/ColumnList.php`: column restriction and key checks.
 - `src/Concerns/QueriesRelationPaths.php`: `whereHasPath()`.
 - `src/Console/`, `src/RelationPathsServiceProvider.php`, `config/relation-paths.php`: commands and wiring.
+- `tests/Type/` and `tests/TypeFailures/`: type assertions, and wrong usages that PHPStan must reject.
 - `tests/Fixtures/`: `KeyPost`, `KeyComment`, `KeyAccount` and their `*Relations` classes, as reference usage.
 
 Rules:
 
 - Keep generics accurate: PHPStan at level max is part of the contract. Don't loosen a generic or add an ignore
   to make a call site pass. The tests mark the deliberate exceptions with a reason.
-- The segment's `TSource` is contravariant, and `TRelated`/`TRoot`/`TLeaf` are covariant. Public signatures use
+- `TSource` and `TRoot` are contravariant, and `TRelated` and `TLeaf` are covariant. Public signatures use
   `RelationSegment<never, Model>` where the source is irrelevant.
 - The cache key is "actual class + relation name". Don't key by declared source or path string.
 - Don't cache `Relation` objects, only `RelationMeta`.

@@ -261,9 +261,9 @@ The old entry points still work and are marked `@deprecated`: `RelationPath::fro
 | `MorphTo` | no: `InvalidRelationPath` | no |
 
 Key checks need the relation's keys, and only the supported types provide them. When **either side** of a
-segment is restricted, `compile()` runs the checks. For any other type it then throws `UnsupportedRelationType`.
+segment is restricted, `RelationPaths` runs the checks. For any other type it then throws `UnsupportedRelationType`.
 The parent side is restricted by the root query's `select()` or the previous segment's columns. The child side is
-restricted by `columns()` on the load or the relation's own `select`. If neither side is restricted, `compile()`
+restricted by `columns()` on the load or the relation's own `select`. If neither side is restricted, `RelationPaths`
 makes no key check. A `MorphToMany` load without any `select` and without `columns()` is therefore accepted.
 `whereHasPath()` makes no key checks.
 

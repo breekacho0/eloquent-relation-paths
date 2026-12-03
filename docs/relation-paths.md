@@ -42,30 +42,32 @@ final class BackendPostRelations
 
 ## Paths
 
-`RelationPath<TRoot, TLeaf>` is immutable. `TRoot` is contravariant and `TLeaf` is covariant.
+A segment is a path with one step. `then()` adds the next step and returns a new path. `RelationPath<TRoot, TLeaf>`
+is immutable. `TRoot` is contravariant and `TLeaf` is covariant.
 
 ```php
-$path = RelationPath::from(Post::class, PostRelations::account())   // RelationPath<Post, Account>
-    ->then(AccountRelations::posts());                                // RelationPath<Post, Post>
+$path = PostRelations::account()->then(AccountRelations::posts());   // RelationPath<Post, Post>
 
 $path->rootModel();  // Post::class
 $path->segments();   // non-empty-list of segments
 $path->toString();   // "account.posts"
 ```
 
-`then()` returns a new path, so you can reuse a prefix:
+You can reuse a prefix:
 
 ```php
-$account = RelationPath::from(Post::class, PostRelations::account());
+$account = PostRelations::account();
 $accountPosts = $account->then(AccountRelations::posts());
 ```
 
-You always pass the root explicitly. The package can't infer it from the first segment: the source is
-contravariant, so a segment declared for `Post` also fits a `BackendPost` root, and only you know the real root.
+The root is the source of the first segment. A path rooted at `Post` also applies to every subclass of `Post`.
+
+Segments, paths and loads share two interfaces. `RelationPathLike<TRoot, TLeaf>` is a segment or a path.
+`RelationLoadable<TRoot>` is anything you can load: a segment, a path or a `RelationLoad`.
 
 ### What the runtime checks
 
-`from()` and `then()` resolve the segment through `RelationResolver::shared()`. They throw `InvalidRelationPath`
+`then()` resolves the segment through `RelationResolver::shared()`. They throw `InvalidRelationPath`
 unless all of these hold:
 
 1. The actual model class is the segment's declared source or a subclass of it.
@@ -81,44 +83,84 @@ The package calls each relation method once, with `Relation::noConstraints()`, t
 not run queries. The relation's type, related model, keys and own `select` must not depend on instance state,
 configuration, locale or feature flags. The first resolved value stays frozen for the process or compiled file.
 
-## Filtering: `whereHasPath()`
+## Filtering
 
-The `QueriesRelationPaths` trait adds one method to a custom Eloquent builder:
+`RelationPaths` filters any Eloquent builder. Each method checks the root and walks the chain on the builder's
+actual model, then calls the Laravel method with `$path->toString()`:
 
 ```php
-public function whereHasPath(RelationPath $path, ?Closure $callback = null): static
+RelationPaths::whereHas($query, $path, $callback);
+RelationPaths::orWhereHas($query, $path, $callback);
+RelationPaths::whereDoesntHave($query, $path, $callback);
+RelationPaths::has($query, $path, '>=', 2);
 ```
 
-It checks the root and walks the chain on the builder's actual model. Then it calls
-`whereHas($path->toString(), $callback)`, which adds only a `WHERE EXISTS` clause. In a custom builder, we
-recommend it over a string literal, because PHPStan doesn't check relation names there.
+The SQL and bindings equal the Laravel call with the same string. A path rooted at another model throws
+`InvalidRelationPath`.
+
+The `QueriesRelationPaths` trait adds `whereHasPath(RelationPathLike $path, ?Closure $callback = null): static`
+to a custom builder. It does the same as `RelationPaths::whereHas()`.
 
 `$path->toString()` returns a dot-notation string. You can pass it to any Laravel method that takes a relation
-name (`with()`, `has()`, `withCount()`), but only `whereHasPath()` and `RelationLoads::compile()` add the checks.
+name (`withCount()`, for example), but only `RelationPaths` and `whereHasPath()` add the checks.
 A single segment's name is `PostRelations::comments()->name()`.
 
-## Loading: `RelationLoad` and `RelationLoads`
+## Loading
+
+`RelationLoad::of($path)` describes one eager load. `->columns('id', 'name')` restricts the columns of the leaf
+relation. Without it, no explicit restriction applies.
 
 ```php
-RelationLoad::of($path);                       // no explicit restriction
-RelationLoad::of($path)->columns('id', 'name'); // explicit columns of the leaf relation
-
-RelationLoads::forModel(Post::class)->compile($query, ...$loads);
-// array<string, Closure(Relation): mixed>, ready for $query->with(...)
+RelationPaths::with($query, ...$loads);
 ```
 
-`compile()` returns a map from the path string to a closure that applies `select()` to the relation, or does
-nothing when you gave no columns. You pass the map to `with()` yourself. Before SQL, `compile()` checks:
+`with()` takes segments, paths and loads in any mix. It reads the root columns from the query's `select()`.
 
-- Every path's root must fit the model passed to `forModel()`, or `InvalidRelationPath` is thrown.
+To load onto models you already have:
+
+```php
+RelationPaths::load($models, ...$loads);          // Eloquent collection
+RelationPaths::loadModel($model, ...$loads);
+RelationPaths::loadMissing($models, ...$loads);
+RelationPaths::loadModelMissing($model, ...$loads);
+```
+
+The root comes from the models. Each call returns what you passed in.
+
+- The package checks each model by its own class, connection and loaded attributes. It groups equal models, checks
+  every group, and only then runs SQL. A failed check leaves the collection untouched. An SQL error in the
+  second pass does not.
+- `loadMissing()` merges all paths into one prefix tree, so the order of arguments doesn't matter. It loads only
+  what is absent. If `account` is loaded, `account.posts` loads just `posts` and keeps the same `account` objects.
+  It checks every path against every model class, even when the relation is already loaded.
+- A model without the loaded relation gets its key check. A model that already has it skips that check.
+
+### Compile without a query
+
+`RelationLoads::forModel(Post::class)->compileColumns($rootColumns, ...$loads)` returns a map from the path string
+to a closure that applies `select()` to the relation. You pass the map to `with()` or `load()` yourself. Use it
+when another layer runs the query. `$rootColumns` is:
+
+- `null`: all root columns (`select *`). Only the root-side key isn't checked.
+- `[]`: no root columns are known, so a segment that needs a root key fails.
+- a list of names, for example `['id', 'account_id']`.
+
+### What is checked before SQL
+
+- Every path's root must fit the model, or `InvalidRelationPath` is thrown.
 - The selected columns must include the hydration keys, or `MissingRelationKey` is thrown:
   - `BelongsTo`: the foreign key on the parent, the owner key on the related model;
   - `HasOne` / `HasMany`: the local key on the parent, the foreign key on the related model;
   - `BelongsToMany`: the parent key and the related key (columns are qualified with the related table).
 - Any other relation type throws `UnsupportedRelationType`. The key checks run for a segment whenever either side
-  is restricted. The parent side is restricted by the root query's `select()` or the previous segment's columns.
+  is restricted. The parent side is restricted by the root columns or the previous segment's columns.
   The child side is restricted by `columns()` or the relation's own `select`. With no restriction on either side,
   nothing is checked.
+
+### Deprecated
+
+`RelationPath::from(Root::class, $segment)` and `RelationLoads::forModel()->compile($query, ...)` still work. Use a
+segment with `then()`, and `RelationPaths::with()` or `compileColumns()`.
 
 ### How columns are determined
 
@@ -130,7 +172,7 @@ A segment's effective columns come from the first of these that applies:
 3. otherwise "all columns".
 
 This applies to intermediate segments too: `account.posts` is checked using the load declared for `account`, if
-any. The parent side of the first segment uses the root query's `select`.
+any. The parent side of the first segment uses the root columns.
 
 Column parsing rules:
 
@@ -162,8 +204,6 @@ can't catch everything:
 - `TRoot` is contravariant, so a path rooted at a parent class applies to its subclasses, and PHPStan accepts it.
   PHPStan rejects the opposite direction. The runtime also rejects a subclass-only segment at a parent root before
   SQL, for example when the root is only known as `Model`.
-- A hand-written `@var` that narrows `RelationPath<Parent, X>` to `RelationPath<Child, X>` passes both PHPStan and
-  the runtime root check. The guarantee comes from `from()`.
 - PHPStan infers a root given as `class-string<Model>` or `Model::class` as `Model`. An abstract class fails with
   a PHP `Error` on instantiation, before SQL but not as `InvalidRelationPath`.
 - The relation name in a factory is a string. The resolver catches a typo there, not PHPStan.

@@ -1,6 +1,6 @@
 # Relation metadata cache
 
-`RelationPath::from()` / `then()`, `RelationLoads::compile()` and `whereHasPath()` check paths before SQL. These
+`then()`, `RelationPaths` and `whereHasPath()` check paths before SQL. These
 checks need only a relation's metadata: its type, related model, normalized own `select` and, for the supported
 types, its parent and related keys. `RelationMeta` holds exactly that metadata. The `Relation` object isn't cached.
 

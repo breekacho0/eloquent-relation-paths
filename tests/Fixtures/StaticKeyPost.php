@@ -10,7 +10,7 @@ use Breekacho0\RelationPaths\RelationPaths;
 use Breekacho0\RelationPaths\RelationSegment;
 
 /**
- * Job Site pattern: a model builds its own load list with `static`, subclasses swap the first segment.
+ * Pattern: a model builds its own load list with `static`, subclasses swap the first segment.
  */
 class StaticKeyPost extends KeyPost
 {

@@ -21,6 +21,9 @@ are private, because otherwise PHPStan rejects the template variance (`generics.
 
 ## The root is explicit: `from(Root::class, $segment)`
 
+Since 0.2, a segment is a path and its source is the root, so `from()` is deprecated. This section explains why the
+root was explicit in 0.1.
+
 A root inferred from the contravariant source would promise `class-string<Child>` while the runtime value is the
 parent. We rejected combining `class-string<R>` with `RelationSegment<R, L>`, because PHPStan merges the inference
 sources and lets an incompatibility through as "maybe". We use a conditional type instead:

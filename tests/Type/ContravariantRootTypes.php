@@ -180,7 +180,7 @@ function loadOnSubclassCollection(Collection $posts): void
     RelationPaths::load($posts, KeyPostRelations::comments(), BackendKeyPostRelations::account(), KeyPostRelations::account()->then(KeyAccountRelations::posts()));
 }
 
-// Static models (Job Site pattern).
+// Static models: a subclass swaps the first segment.
 /**
  * @param  Collection<int, BackendStaticKeyPost>  $posts
  * @param  Collection<int, StaticKeyPost>  $parents
