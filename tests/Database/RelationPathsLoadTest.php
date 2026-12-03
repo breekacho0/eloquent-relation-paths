@@ -159,6 +159,20 @@ final class RelationPathsLoadTest extends TestCase
         RelationPaths::load($models, KeyPostRelations::account());
     }
 
+    public function test_models_with_different_attribute_sets_share_one_query_per_relation(): void
+    {
+        $full = KeyPost::query()->findOrFail(10);
+        $partial = KeyPost::query()->select(['id', 'account_id'])->findOrFail(12);
+
+        DB::connection(self::CONNECTION)->enableQueryLog();
+
+        RelationPaths::load(new EloquentCollection([$full, $partial]), KeyPostRelations::account());
+
+        self::assertCount(1, DB::connection(self::CONNECTION)->getQueryLog());
+        self::assertSame('A', self::present($full->account)->name);
+        self::assertSame('B', self::present($partial->account)->name);
+    }
+
     public function test_second_group_error_runs_no_sql_for_first_group(): void
     {
         $full = KeyPost::query()->findOrFail(10);

@@ -196,7 +196,9 @@ final class RelationPaths
     }
 
     /**
-     * First pass: groups the models and compiles the maps. No SQL runs.
+     * First pass: groups the models by class and connection and compiles one map per group. The group's columns are
+     * the intersection of its models' attributes, so a key that any model lacks fails the check before SQL. Models
+     * with different attribute sets that all have the needed keys load in one query per relation. No SQL runs.
      *
      * @param  EloquentCollection<array-key, covariant Model>  $models
      * @param  list<RelationLoadable<never>>  $loads
@@ -205,17 +207,20 @@ final class RelationPaths
     private static function prepare(EloquentCollection $models, array $loads): array
     {
         $groups = [];
-        $maps = [];
+        $common = [];
 
         foreach ($models as $model) {
+            $key = $model::class."\0".$model->getConnection()->getName();
             $columns = array_map(strval(...), array_keys($model->getAttributes()));
-            sort($columns);
-            $key = $model::class."\0".($model->getConnectionName() ?? '')."\0".implode("\0", $columns);
 
-            if (! isset($groups[$key])) {
-                $maps[$key] = RelationLoads::forModel($model::class)->compileColumns($columns, ...$loads);
-            }
+            $common[$key] = isset($groups[$key]) ? array_values(array_intersect($common[$key], $columns)) : $columns;
             $groups[$key][] = $model;
+        }
+
+        $maps = [];
+        foreach ($common as $key => $columns) {
+            sort($columns);
+            $maps[$key] = RelationLoads::forModel($groups[$key][0]::class)->compileColumns($columns, ...$loads);
         }
 
         $prepared = [];

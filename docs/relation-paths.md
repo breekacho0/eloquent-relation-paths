@@ -127,8 +127,9 @@ RelationPaths::loadModelMissing($model, ...$loads);
 
 The root comes from the models. Each call returns what you passed in.
 
-- The package checks each model by its own class, connection and loaded attributes. It groups equal models, checks
-  every group, and only then runs SQL. A failed check leaves the collection untouched. An SQL error in the
+- The package groups models by class and connection. A group's key check uses the attributes every model in it
+  has, so models with different columns still load in one query per relation. It checks every group, and only
+  then runs SQL. A failed check leaves the collection untouched. An SQL error in the
   second pass does not.
 - `loadMissing()` merges all paths into one prefix tree, so the order of arguments doesn't matter. It loads only
   what is absent. If `account` is loaded, `account.posts` loads just `posts` and keeps the same `account` objects.

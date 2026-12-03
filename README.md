@@ -240,8 +240,9 @@ RelationPaths::load($posts, PostRelations::account(), PostRelations::comments())
 RelationPaths::loadMissing($posts, PostRelations::account()->then(AccountRelations::posts()));
 ```
 
-- Each model is checked by its own class, connection and loaded attributes. Models with different columns are
-  grouped, and every group is checked before the first query runs. If a check fails, the collection is untouched.
+- Models are grouped by class and connection. A group's key check uses the attributes all its models share, so
+  models with different columns still load in one query per relation. Every group is checked before the first
+  query runs. If a check fails, the collection is untouched.
 - `loadMissing()` loads only what is absent. If `account` is already loaded, `account.posts` loads just `posts`
   and keeps the same `account` objects. The order of the arguments doesn't matter.
 - Each call returns the collection or model you passed in.
