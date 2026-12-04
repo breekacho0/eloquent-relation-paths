@@ -72,21 +72,6 @@ final readonly class RelationPath implements RelationPathLike
     }
 
     /**
-     * A path from ready segments, rooted at the source of the first one.
-     *
-     * Callers must pass a slice of an already validated path: the segments are not checked here.
-     *
-     * @internal Use a segment directly or ->then()
-     *
-     * @param  non-empty-list<RelationSegment<never, Model>>  $segments
-     * @return RelationPath<Model, Model>
-     */
-    public static function fromSegments(array $segments): self
-    {
-        return new self($segments[0]->source(), $segments[array_key_last($segments)]->related(), $segments);
-    }
-
-    /**
      * @template TNext of Model
      *
      * @param  RelationSegment<TLeaf, TNext>  $next

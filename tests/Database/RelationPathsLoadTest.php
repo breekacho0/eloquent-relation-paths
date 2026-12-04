@@ -299,8 +299,8 @@ final class RelationPathsLoadTest extends TestCase
             KeyPostRelations::account()->then(KeyAccountRelations::posts()),
         );
 
-        // Post B gets account and account.posts in one load (2 queries), post A gets only account.posts (1 query)
-        self::assertCount(3, DB::connection(self::CONNECTION)->getQueryLog());
+        // One query per level: account for B, posts for both accounts together
+        self::assertCount(2, DB::connection(self::CONNECTION)->getQueryLog());
         self::assertSame($accountOfA, $a->account);
         self::assertTrue(self::present($a->account)->relationLoaded('posts'));
         self::assertTrue(self::present($b->account)->relationLoaded('posts'));
@@ -354,26 +354,6 @@ final class RelationPathsLoadTest extends TestCase
         self::assertSame([], DB::connection(self::CONNECTION)->getQueryLog());
     }
 
-    public function test_load_missing_does_not_run_sql_when_another_job_fails(): void
-    {
-        $full = KeyPost::query()->findOrFail(10);
-        $partial = KeyPost::query()->select(['id'])->findOrFail(11);
-        $partial->setRelation('comments', new EloquentCollection);
-
-        DB::connection(self::CONNECTION)->enableQueryLog();
-
-        try {
-            // The comments job (only $full) is valid, the account job fails on $partial
-            RelationPaths::loadMissing(new EloquentCollection([$full, $partial]), KeyPostRelations::comments(), KeyPostRelations::account());
-            self::fail('Expected MissingRelationKey');
-        } catch (MissingRelationKey $e) {
-            self::assertSame('account_id', $e->column);
-        }
-
-        self::assertSame([], DB::connection(self::CONNECTION)->getQueryLog());
-        self::assertFalse($full->relationLoaded('comments'));
-    }
-
     /**
      * The provider runs before the app boots: scalars only, the loads are built in the test.
      *
@@ -408,6 +388,50 @@ final class RelationPathsLoadTest extends TestCase
         self::assertCount(2, DB::connection(self::CONNECTION)->getQueryLog());
         self::assertSame(['id'], array_keys(self::present(self::present($models->first())->accountNameOnly)->getAttributes()));
         self::assertSame([10, 11], self::present(self::present($models->first())->accountNameOnly)->posts->pluck('id')->sort()->values()->all());
+    }
+
+    public function test_load_missing_loads_relation_once_on_instance_reachable_by_two_paths(): void
+    {
+        $short = RelationLoad::of(KeyPostRelations::account());
+        $long = RelationLoad::of(
+            KeyPostRelations::account()
+                ->then(KeyAccountRelations::posts())
+                ->then(KeyPostRelations::account())
+                ->then(KeyAccountRelations::posts()),
+        );
+        $comments = RelationLoad::of(KeyPostRelations::comments());
+
+        // The order of the paths differs, the result and the query count are the same
+        $orders = [[$comments, $short, $long], [$long, $short, $comments]];
+        $counts = [];
+
+        foreach ($orders as $loads) {
+            $post = KeyPost::query()->findOrFail(10);
+            $other = KeyPost::query()->findOrFail(12);
+            $account = KeyAccount::query()->findOrFail(1);
+            // The $post instance is reachable from the root and through account.posts of the other post
+            $account->setRelation('posts', new EloquentCollection([$post]));
+            $other->setRelation('account', $account);
+
+            DB::connection(self::CONNECTION)->flushQueryLog();
+            DB::connection(self::CONNECTION)->enableQueryLog();
+
+            RelationPaths::loadMissing(new EloquentCollection([$post, $other]), ...$loads);
+
+            $counts[] = count(DB::connection(self::CONNECTION)->getQueryLog());
+            $postAccount = self::present($post->account);
+            self::assertSame('A', $postAccount->name);
+            self::assertTrue($postAccount->relationLoaded('posts'));
+            $nested = $postAccount->posts->first();
+            self::assertNotNull($nested);
+            self::assertTrue($nested->relationLoaded('account'));
+            self::assertTrue(self::present($nested->account)->relationLoaded('posts'));
+            self::assertTrue($post->relationLoaded('comments'));
+            self::assertTrue($other->relationLoaded('comments'));
+        }
+
+        // comments (both posts), account ($post), posts, then account and posts of the next levels: one query each
+        self::assertSame([5, 5], $counts);
     }
 
     public function test_two_load_model_calls_reread_shared_relation(): void

@@ -18,8 +18,10 @@ A segment is now a path, and `RelationPaths` is the one entry point for loads an
   no `RelationPath::from()`.
 - `RelationLoads::compileColumns()`: compile loads without a query. `null` means all root columns, `[]` means
   none are known.
-- `load()` and `loadMissing()` group models by class and connection and check keys against the attributes the group shares.
+- `load()` groups models by class and connection object and checks keys against the attributes the group shares.
   All checks run before the first query.
+- `loadMissing()` walks each path level by level and loads missing relations through `load()`. It checks that each
+  path applies to the root classes before any SQL. Key errors can happen after the SQL of earlier paths or levels.
 - A type-failure suite, `phpstan-failures.neon.dist`, which proves that wrong paths still fail PHPStan.
 - PHP 8.5 in the CI matrix.
 

@@ -45,8 +45,7 @@ stable), and PHPStan, the failures check and Pint on PHP 8.3 with Laravel 11.
 Layout:
 
 - `src/RelationSegment.php`, `src/RelationPath.php`, `src/RelationPathLike.php`: the typed values.
-- `src/RelationPaths.php`: the public entry point. `src/RelationLoadable.php`, `src/RelationLoadNode.php`:
-  what it accepts and its `loadMissing()` prefix tree.
+- `src/RelationPaths.php`: the public entry point. `src/RelationLoadable.php`: what it accepts.
 - `src/RelationResolver.php`: runtime verification. `src/RelationMeta.php` and `src/RelationMetaCache.php`:
   metadata and its memo/compiled file. `src/RelationMetaCompiler.php`: discovery and compilation.
 - `src/RelationLoad.php`, `src/RelationLoads.php`, `src/Support/ColumnList.php`: column restriction and key checks.

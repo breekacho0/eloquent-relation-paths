@@ -100,7 +100,7 @@ final class RelationPaths
 
     /**
      * Loads relations onto models that are already loaded. Each model is checked by its own attributes, connection
-     * and class: all groups are checked first, and SQL runs only after that. A validation or compile error in any
+     * object and class (`mysql` and `mysql::write` are different connections): all groups are checked first, and SQL runs only after that. A validation or compile error in any
      * group leaves the collection untouched; an SQL error in the second pass does not give that guarantee.
      *
      * @template TModels of EloquentCollection<array-key, covariant Model>
@@ -131,12 +131,12 @@ final class RelationPaths
     }
 
     /**
-     * Loads only what is missing. The paths are merged into one prefix tree, so the order of arguments does not
-     * matter. Each path is checked for applicability against every model class before any SQL, even if the relation is
-     * already loaded. Models without the relation get the whole subtree below it in one `load()` (keys are checked only
-     * for them). Models with the relation loaded skip the key check for that level, and their related models are
-     * visited next. All checks of all groups pass before the first query: loaded relations are walked in memory, and
-     * SQL is needed only for the groups.
+     * Loads only what is missing, like `Collection::loadMissing()` in Laravel. Before any SQL, only the applicability
+     * of each path to each root class is checked. Then each path is walked level by level: models without the
+     * segment's relation get it through `load()` (keys and columns are checked there, per group), then the related
+     * models follow. Explicit columns of any load apply to the segment where its path ends, on any path. A relation
+     * that is already loaded is not read again. A key error can happen after the SQL of earlier paths and levels:
+     * this is accepted.
      *
      * @template TModels of EloquentCollection<array-key, covariant Model>
      *
@@ -146,7 +146,6 @@ final class RelationPaths
      */
     public static function loadMissing(EloquentCollection $models, RelationLoadable ...$loads): EloquentCollection
     {
-        $root = new RelationLoadNode;
         $resolver = RelationResolver::shared();
         $classes = [];
 
@@ -154,29 +153,22 @@ final class RelationPaths
             $classes[$model::class] = true;
         }
 
-        foreach ($loads as $loadable) {
-            $load = $loadable->toLoad();
-            $node = $root;
+        $loads = array_map(static fn (RelationLoadable $loadable): RelationLoad => $loadable->toLoad(), array_values($loads));
 
+        // Columns by path, as in compileColumns(): for a repeated path the last load wins
+        $columnsByPrefix = [];
+
+        foreach ($loads as $load) {
             foreach (array_keys($classes) as $class) {
                 $resolver->assertPathApplies($class, $load->path());
             }
 
-            foreach ($load->path()->segments() as $segment) {
-                $node = $node->child($segment);
-            }
-            $node->load = $load;
+            $columnsByPrefix[$load->path()->toString()] = $load->selectedColumns();
         }
 
-        $jobs = [];
-        self::planMissing(array_values($models->all()), $root, 0, $jobs);
-
-        $prepared = [];
-        foreach ($jobs as [$jobModels, $jobLoads]) {
-            array_push($prepared, ...self::prepare(new EloquentCollection($jobModels), $jobLoads));
+        foreach ($loads as $load) {
+            self::loadMissingLevel(array_values($models->all()), $load->path()->segments(), 0, '', $columnsByPrefix);
         }
-
-        self::run($prepared);
 
         return $models;
     }
@@ -196,7 +188,7 @@ final class RelationPaths
     }
 
     /**
-     * First pass: groups the models by class and connection and compiles one map per group. The group's columns are
+     * First pass: groups the models by class and connection object and compiles one map per group. The group's columns are
      * the intersection of its models' attributes, so a key that any model lacks fails the check before SQL. Models
      * with different attribute sets that all have the needed keys load in one query per relation. No SQL runs.
      *
@@ -210,7 +202,7 @@ final class RelationPaths
         $common = [];
 
         foreach ($models as $model) {
-            $key = $model::class."\0".$model->getConnection()->getName();
+            $key = $model::class."\0".spl_object_id($model->getConnection());
             $columns = array_map(strval(...), array_keys($model->getAttributes()));
 
             $common[$key] = isset($groups[$key]) ? array_values(array_intersect($common[$key], $columns)) : $columns;
@@ -244,63 +236,45 @@ final class RelationPaths
     }
 
     /**
-     * Walks the levels in memory and collects load jobs: the models without the node's relation, and the subtree below it.
+     * One level of `loadMissing()`: loads the segment onto the models that lack it, then descends to the related models.
      *
      * @param  list<Model>  $models
-     * @param  list<array{list<Model>, list<RelationLoad<Model>>}>  $jobs
+     * @param  non-empty-list<RelationSegment<never, Model>>  $segments
+     * @param  array<string, list<string>>  $columnsByPrefix  Explicit columns by the path where a load ends
      */
-    private static function planMissing(array $models, RelationLoadNode $parent, int $depth, array &$jobs): void
+    private static function loadMissingLevel(array $models, array $segments, int $depth, string $parentPrefix, array $columnsByPrefix): void
     {
-        foreach ($parent->children as $name => $node) {
-            $unloaded = [];
-            $related = [];
+        $segment = $segments[$depth];
+        $prefix = $parentPrefix === '' ? $segment->name() : $parentPrefix.'.'.$segment->name();
+        $isLeaf = ! isset($segments[$depth + 1]);
+        $missing = array_values(array_filter(
+            $models,
+            static fn (Model $model): bool => ! $model->relationLoaded($segment->name()),
+        ));
 
-            foreach ($models as $model) {
-                if (! $model->relationLoaded($name)) {
-                    $unloaded[] = $model;
+        if ($missing !== []) {
+            $load = RelationLoad::of($segment)->columns(...($columnsByPrefix[$prefix] ?? []));
+            self::run(self::prepare(new EloquentCollection($missing), [$load]));
+        }
 
-                    continue;
+        if ($isLeaf) {
+            return;
+        }
+
+        $related = [];
+
+        foreach ($models as $model) {
+            $value = $model->getRelation($segment->name());
+
+            foreach ($value instanceof Model ? [$value] : ($value instanceof Enumerable ? $value : []) as $item) {
+                if ($item instanceof Model) {
+                    $related[spl_object_id($item)] = $item;
                 }
-
-                $value = $model->getRelation($name);
-                foreach ($value instanceof Model ? [$value] : ($value instanceof Enumerable ? $value : []) as $item) {
-                    if ($item instanceof Model) {
-                        $related[spl_object_id($item)] = $item;
-                    }
-                }
-            }
-
-            if ($unloaded !== []) {
-                $jobs[] = [$unloaded, self::subtreeLoads($node, $depth)];
-            }
-
-            if ($related !== [] && $node->children !== []) {
-                self::planMissing(array_values($related), $node, $depth + 1, $jobs);
             }
         }
-    }
 
-    /**
-     * The loads of the node subtree, with paths from a model at depth `$depth` and with explicit column lists.
-     *
-     * @return list<RelationLoad<Model>>
-     */
-    private static function subtreeLoads(RelationLoadNode $node, int $depth): array
-    {
-        $loads = [];
-
-        if ($node->load !== null) {
-            // A load node sits at its own depth or deeper, so the slice always has at least one segment
-            /** @var non-empty-list<RelationSegment<never, Model>> $segments */
-            $segments = array_slice($node->segments, $depth);
-            $path = RelationPath::fromSegments($segments);
-            $loads[] = RelationLoad::of($path)->columns(...$node->load->selectedColumns());
+        if ($related !== []) {
+            self::loadMissingLevel(array_values($related), $segments, $depth + 1, $prefix, $columnsByPrefix);
         }
-
-        foreach ($node->children as $child) {
-            array_push($loads, ...self::subtreeLoads($child, $depth));
-        }
-
-        return $loads;
     }
 }

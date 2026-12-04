@@ -240,11 +240,13 @@ RelationPaths::load($posts, PostRelations::account(), PostRelations::comments())
 RelationPaths::loadMissing($posts, PostRelations::account()->then(AccountRelations::posts()));
 ```
 
-- Models are grouped by class and connection. A group's key check uses the attributes all its models share, so
-  models with different columns still load in one query per relation. Every group is checked before the first
-  query runs. If a check fails, the collection is untouched.
-- `loadMissing()` loads only what is absent. If `account` is already loaded, `account.posts` loads just `posts`
-  and keeps the same `account` objects. The order of the arguments doesn't matter.
+- `load()` groups models by class and connection object (`getName()` drops `::read` and `::write`). A group's key
+  check uses the attributes all its models share, so models with different columns still load in one query per
+  relation. Every group is checked before the first query runs. If a check fails, the collection is untouched.
+- `loadMissing()` loads only what is absent, level by level, like Laravel's `loadMissing()`. If `account` is
+  already loaded, `account.posts` loads just `posts` and keeps the same `account` objects. It checks that each
+  path applies to the root classes before any SQL. Key errors can happen after the SQL of earlier paths or
+  levels. The order of the arguments doesn't matter for paths that share a prefix.
 - Each call returns the collection or model you passed in.
 
 ### Upgrading from 0.1

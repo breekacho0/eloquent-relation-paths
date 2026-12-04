@@ -127,14 +127,18 @@ RelationPaths::loadModelMissing($model, ...$loads);
 
 The root comes from the models. Each call returns what you passed in.
 
-- The package groups models by class and connection. A group's key check uses the attributes every model in it
-  has, so models with different columns still load in one query per relation. It checks every group, and only
-  then runs SQL. A failed check leaves the collection untouched. An SQL error in the
-  second pass does not.
-- `loadMissing()` merges all paths into one prefix tree, so the order of arguments doesn't matter. It loads only
-  what is absent. If `account` is loaded, `account.posts` loads just `posts` and keeps the same `account` objects.
-  It checks every path against every model class, even when the relation is already loaded.
-- A model without the loaded relation gets its key check. A model that already has it skips that check.
+- `load()` groups models by class and connection object (`getName()` drops `::read` and `::write`). A group's key
+  check uses the attributes every model in it has, so models with different columns still load in one query per
+  relation. It checks every group, and only then runs SQL. A failed check leaves the collection untouched. An SQL
+  error in the second pass does not.
+- `loadMissing()` walks each path level by level, like Laravel's `loadMissing()`. It loads only what is absent.
+  If `account` is loaded, `account.posts` loads just `posts` and keeps the same `account` objects. Before any
+  SQL it checks that every path applies to every root class, even when the relation is already loaded.
+- In `loadMissing()`, a model without the relation goes through `load()` for that level, so it gets the key check
+  there. A model that already has the relation skips it. A key error can happen after the SQL of earlier paths
+  or levels. This is accepted.
+- Explicit columns of a load apply to the segment where its path ends, on any path. The order of arguments
+  doesn't matter for paths that share a prefix.
 
 ### Compile without a query
 
