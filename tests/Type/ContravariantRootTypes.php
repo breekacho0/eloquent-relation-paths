@@ -130,19 +130,18 @@ function mixedClassesOnQuery(): void
 }
 
 /*
- * Known false positive: loadModel() on one model. A model has no generic type to extract the root from,
- * so TModel is inferred from the model and the loads together; PHPStan unions it to the parent and
- * rejects a call whose arguments have different roots (a parent root and a subclass-only root), whether they are
- * bare segments, paths or a mix with RelationLoad. Arguments with one root pass. A call where every argument is
- * wrapped in RelationLoad::of() passes too. Do not split the call: a second call rereads shared relations.
+ * loadModel() on one model. A model has no generic type to extract the root from, so TModel is inferred from
+ * the model and the loads together. PHPStan before 2.4.0 unions it to the parent and rejects a call whose arguments
+ * have different roots (a parent root and a subclass-only root). PHPStan 2.4.0 accepts the call. On older versions,
+ * wrap every argument in RelationLoad::of(). Do not split the call: a second call rereads shared relations.
  */
-function knownFalsePositiveOnOneModel(BackendKeyPost $post, KeyAccount $account): void
+function loadModelWithMixedRoots(BackendKeyPost $post, KeyAccount $account): void
 {
     RelationPaths::loadModel($post, KeyPostRelations::comments());
     RelationPaths::loadModel($post, KeyPostRelations::comments(), KeyPostRelations::account());
     RelationPaths::loadModel($post, RelationLoad::of(KeyPostRelations::comments()), RelationLoad::of(BackendKeyPostRelations::account()));
     RelationPaths::loadModel($account, KeyAccountRelations::posts());
-    RelationPaths::loadModel($post, KeyPostRelations::comments(), BackendKeyPostRelations::account()); // @phpstan-ignore argument.type (known false positive: mixed classes with parent and subclass roots)
+    RelationPaths::loadModel($post, KeyPostRelations::comments(), BackendKeyPostRelations::account());
 }
 
 /**

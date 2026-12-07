@@ -315,8 +315,9 @@ The limitations below are explained in [docs/relation-paths.md](docs/relation-pa
   `BackendPost`. PHPStan rejects the opposite direction, a subclass-only segment on a parent query, and the runtime
   rejects it before SQL.
 - `RelationPaths::loadModel()` infers its root from the model and the loads together. If one call mixes loads with
-  different roots, a parent root and a subclass-only root, PHPStan reports a false positive. Wrap every argument in
-  `RelationLoad::of()` to avoid it. Don't split the call: a second call rereads the relations the calls share.
+  different roots, a parent root and a subclass-only root, PHPStan before 2.4.0 reports a false positive. PHPStan
+  2.4.0 accepts the call. On an older version, wrap every argument in `RelationLoad::of()` to avoid it. Don't split
+  the call: a second call rereads the relations the calls share.
 - The relation name inside a segment factory is a string. The runtime check catches a typo there, not PHPStan.
 - A `whereHas()` callback is typed as `Builder<covariant Model>`, so PHPStan doesn't know the concrete builder class.
 
